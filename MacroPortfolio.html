@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Macro Portfolio"/>
+  <meta name="theme-color" content="#04070E"/>
+  <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIk1hY3JvIFBvcnRmb2xpbyIsCiAgInNob3J0X25hbWUiOiAiTWFjcm8iLAogICJkZXNjcmlwdGlvbiI6ICJTdHJ1Y3R1cmVkIGFsbG9jYXRpb24gZnJhbWV3b3JrIOKAlCBnZW8sIG9wcG9ydHVuaXN0aWMsIGNhc2ggc2xlZXZlcyIsCiAgInN0YXJ0X3VybCI6ICIuIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMDQwNzBFIiwKICAidGhlbWVfY29sb3IiOiAiIzA0MDcwRSIsCiAgIm9yaWVudGF0aW9uIjogImFueSIsCiAgImljb25zIjogWwogICAgewogICAgICAic3JjIjogImRhdGE6aW1hZ2Uvc3ZnK3htbCw8c3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDEwMCAxMDAnPjxyZWN0IHdpZHRoPScxMDAnIGhlaWdodD0nMTAwJyByeD0nMjAnIGZpbGw9JyUyMzA0MDcwRScvPjx0ZXh0IHk9JzYyJyB4PSc1MCcgdGV4dC1hbmNob3I9J21pZGRsZScgZm9udC1zaXplPSc1MicgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZmlsbD0nJTIzNEE5MEQ5Jz5NPC90ZXh0Pjwvc3ZnPiIsCiAgICAgICJzaXplcyI6ICJhbnkiLAogICAgICAidHlwZSI6ICJpbWFnZS9zdmcreG1sIiwKICAgICAgInB1cnBvc2UiOiAiYW55IG1hc2thYmxlIgogICAgfQogIF0KfQ=="/>
+  <title>Macro Portfolio</title>
+  <!-- iOS splash / icon fallback via theme color -->
+  <style>
+    html,body{margin:0;padding:0;background:#04070E;height:100%;-webkit-tap-highlight-color:transparent;}
+    #root{height:100%;}
+    #splash{position:fixed;inset:0;background:#04070E;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s;}
+    #splash h1{font-family:sans-serif;font-size:22px;font-weight:800;color:#E4F0FF;letter-spacing:2px;margin:0 0 8px;}
+    #splash p{font-family:monospace;font-size:10px;color:#2E4560;letter-spacing:3px;margin:0;}
+  </style>
+</head>
+<body>
+  <div id="splash"><h1>MACRO PORTFOLIO</h1><p>LOADING…</p></div>
+  <div id="root"></div>
+
+  <!-- React + ReactDOM + Babel from CDN (cached after first load) -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+  <script type="text/babel" data-presets="react">
+// ── GLOBALS: expose React hooks ──────────────────────────────────────────────
+const { useState, useMemo, useEffect, useCallback } = React;
+
+// ── MACRO PORTFOLIO COMPONENT ─────────────────────────────────────────────────
+// hooks via global React
+
+// ─── PORTFOLIO CONSTANTS ───────────────────────────────────────────────────────
+const NAV              = 1_000_000;
+const GEO_ALLOC_MIN    = 0.70;   // ≥70% to geopolitical themes
+const CASH_MIN         = 0.02;   // 2% floor
+const CASH_MAX         = 0.05;   // 5% ceiling
+const CASH_TARGET      = 0.03;   // 3% (within range)
+const OPPO_MAX         = 0.25;   // ≤25% opportunistic sleeve
+
+// Derived allocations (must sum to 1.0)
+const CASH_ALLOC       = CASH_TARGET;                        // 3%  → $30,000
+const GEO_ALLOC        = GEO_ALLOC_MIN;                      // 70% → $700,000
+const OPPO_ALLOC       = 1 - GEO_ALLOC - CASH_ALLOC;        // 27% → $270,000 (capped later)
+// Enforce ≤25% on opportunistic
+const OPPO_ALLOC_FINAL = Math.min(OPPO_ALLOC, OPPO_MAX);    // 25% → $250,000
+// Remainder goes back to geo
+const GEO_ALLOC_FINAL  = 1 - CASH_ALLOC - OPPO_ALLOC_FINAL; // 72% → $720,000
+
+const GEO_BUDGET  = NAV * GEO_ALLOC_FINAL;   // $720,000
+const OPPO_BUDGET = NAV * OPPO_ALLOC_FINAL;  // $250,000
+const CASH_BUDGET = NAV * CASH_ALLOC;         // $30,000
+
+// ─── CONVICTION WEIGHTS ────────────────────────────────────────────────────────
+const CONV_WEIGHTS = { HIGH: 2.0, MEDIUM: 1.0, LOW: 0.5, TAIL: 0.25 };
+const CONV_COLORS  = { HIGH: "#2DC653", MEDIUM: "#F48C06", LOW: "#00B4D8", TAIL: "#B5179E" };
+
+// ─── GEOPOLITICAL THEMES (prob-weighted within GEO_BUDGET) ────────────────────
+const GEO_THEMES = [
+  {
+    id: "middle_east", name: "Middle East Escalation", shortName: "Mid East",
+    color: "#E85D04", probability: 0.35, horizon: "3–6 mo", type: "TACTICAL",
+    thesis: "Iran-Israel tensions + Houthi Red Sea disruptions tighten oil supply, triggering safe haven flows and defense spending acceleration.",
+    trades: [
+      { asset: "Brent Crude",  instrument: "Futures",  direction: "LONG",     conviction: "HIGH",   entry: 82.50, stop: 77.00, target: 98.00,  bucket: "Energy" },
+      { asset: "Gold",         instrument: "Spot/ETF", direction: "LONG",     conviction: "HIGH",   entry: 2050,  stop: 1990,  target: 2280,   bucket: "Safe Haven" },
+      { asset: "LMT",          instrument: "Equity",   direction: "LONG",     conviction: "MEDIUM", entry: 465,   stop: 440,   target: 530,    bucket: "Defense" },
+      { asset: "JETS ETF",     instrument: "ETF",      direction: "SHORT",    conviction: "MEDIUM", entry: 19.50, stop: 21.20, target: 15.00,  bucket: "Risk-Off" },
+      { asset: "USD/INR",      instrument: "FX Fwd",   direction: "LONG USD", conviction: "LOW",    entry: 83.20, stop: 82.00, target: 86.50,  bucket: "EM FX" },
+    ],
+  },
+  {
+    id: "taiwan", name: "Taiwan Strait Tension", shortName: "Taiwan",
+    color: "#7209B7", probability: 0.20, horizon: "6–18 mo", type: "TACTICAL",
+    thesis: "PLA military exercises intensify ahead of US election cycle. Semi supply chain disruption risk + US-China decoupling reprices Asia assets.",
+    trades: [
+      { asset: "Gold",     instrument: "Spot/ETF", direction: "LONG",      conviction: "HIGH",   entry: 2050,  stop: 1990,  target: 2400,  bucket: "Safe Haven" },
+      { asset: "USD/JPY",  instrument: "FX Spot",  direction: "SHORT USD", conviction: "HIGH",   entry: 149.5, stop: 152.5, target: 138,   bucket: "Safe Haven" },
+      { asset: "AMAT",     instrument: "Equity",   direction: "LONG",      conviction: "MEDIUM", entry: 185,   stop: 168,   target: 240,   bucket: "Semi" },
+      { asset: "FXI Puts", instrument: "Options",  direction: "LONG PUT",  conviction: "TAIL",   entry: 2.40,  stop: 0,     target: 12.00, bucket: "Tail" },
+      { asset: "USD/KRW",  instrument: "FX Fwd",   direction: "LONG USD",  conviction: "MEDIUM", entry: 1325,  stop: 1290,  target: 1450,  bucket: "EM FX" },
+    ],
+  },
+  {
+    id: "deglob", name: "Deglobalization", shortName: "Deglob",
+    color: "#0096C7", probability: 0.75, horizon: "12–36 mo", type: "STRUCTURAL",
+    thesis: "Structural reorientation of global supply chains. Mexico, India, Vietnam absorb manufacturing exodus. Critical minerals race intensifies.",
+    trades: [
+      { asset: "EWW (Mexico)", instrument: "ETF",    direction: "LONG",      conviction: "HIGH",   entry: 58.20, stop: 53.50, target: 74.00, bucket: "Nearshore" },
+      { asset: "INDA (India)", instrument: "ETF",    direction: "LONG",      conviction: "HIGH",   entry: 47.80, stop: 43.50, target: 62.00, bucket: "Nearshore" },
+      { asset: "FCX",          instrument: "Equity", direction: "LONG",      conviction: "MEDIUM", entry: 42.50, stop: 37.80, target: 58.00, bucket: "Crit Min" },
+      { asset: "ALB",          instrument: "Equity", direction: "LONG",      conviction: "MEDIUM", entry: 128,   stop: 112,   target: 175,   bucket: "Crit Min" },
+      { asset: "Short CNH",    instrument: "FX Fwd", direction: "SHORT CNH", conviction: "LOW",    entry: 7.24,  stop: 7.08,  target: 7.65,  bucket: "FX" },
+    ],
+  },
+  {
+    id: "nato", name: "NATO Defense Ramp", shortName: "NATO",
+    color: "#2DC653", probability: 0.85, horizon: "24–48 mo", type: "STRUCTURAL",
+    thesis: "All NATO members committed to 2%+ GDP defense. European defense structurally under-owned. Multi-year earnings upgrade cycle for primes just beginning.",
+    trades: [
+      { asset: "Rheinmetall", instrument: "Equity", direction: "LONG",   conviction: "HIGH",   entry: 485,   stop: 440,  target: 680,  bucket: "EU Defense" },
+      { asset: "BAE Systems", instrument: "Equity", direction: "LONG",   conviction: "HIGH",   entry: 1285,  stop: 1160, target: 1650, bucket: "EU Defense" },
+      { asset: "NOC",         instrument: "Equity", direction: "LONG",   conviction: "MEDIUM", entry: 478,   stop: 448,  target: 560,  bucket: "US Defense" },
+      { asset: "CRWD",        instrument: "Equity", direction: "LONG",   conviction: "MEDIUM", entry: 312,   stop: 278,  target: 420,  bucket: "Cyber" },
+      { asset: "PLTR",        instrument: "Equity", direction: "LONG",   conviction: "LOW",    entry: 22.50, stop: 19.5, target: 32,   bucket: "Intel" },
+    ],
+  },
+  {
+    id: "ai", name: "AI Infrastructure", shortName: "AI Infra",
+    color: "#FF6B6B", probability: 0.90, horizon: "24–60 mo", type: "STRUCTURAL",
+    thesis: "The AI infrastructure buildout is a once-in-a-generation capex supercycle. Sovereign AI mandates drive national chip strategies, data center investment, and power grid upgrades globally.",
+    trades: [
+      { asset: "NVDA",     instrument: "Equity",  direction: "LONG",     conviction: "HIGH",   entry: 875,   stop: 810,  target: 1150, bucket: "AI Chips" },
+      { asset: "BOTZ ETF", instrument: "ETF",     direction: "LONG",     conviction: "MEDIUM", entry: 32.50, stop: 29.5, target: 44,   bucket: "AI Basket" },
+      { asset: "TSM",      instrument: "Equity",  direction: "LONG",     conviction: "MEDIUM", entry: 155,   stop: 140,  target: 210,  bucket: "AI Chips" },
+      { asset: "ANET",     instrument: "Equity",  direction: "LONG",     conviction: "LOW",    entry: 285,   stop: 255,  target: 380,  bucket: "AI Infra" },
+      { asset: "AI Puts",  instrument: "Options", direction: "LONG PUT", conviction: "TAIL",   entry: 3.20,  stop: 0,    target: 18,   bucket: "Tail" },
+    ],
+  },
+  {
+    id: "cyber", name: "Cybersecurity Supercycle", shortName: "Cyber",
+    color: "#06D6A0", probability: 0.85, horizon: "24–48 mo", type: "STRUCTURAL",
+    thesis: "Nation-state attacks, AI-powered threats, and regulatory mandates are driving a secular shift in enterprise security spending. Cloud-native platforms consolidating the market.",
+    trades: [
+      { asset: "CRWD",     instrument: "Equity",  direction: "LONG",     conviction: "HIGH",   entry: 312,   stop: 278,  target: 450,  bucket: "Endpoint" },
+      { asset: "PANW",     instrument: "Equity",  direction: "LONG",     conviction: "HIGH",   entry: 285,   stop: 258,  target: 390,  bucket: "Network" },
+      { asset: "S",        instrument: "Equity",  direction: "LONG",     conviction: "MEDIUM", entry: 22.50, stop: 19.5, target: 35,   bucket: "AI Sec" },
+      { asset: "CIBR ETF", instrument: "ETF",     direction: "LONG",     conviction: "MEDIUM", entry: 58,    stop: 52.5, target: 78,   bucket: "Basket" },
+      { asset: "VIX Puts", instrument: "Options", direction: "LONG PUT", conviction: "TAIL",   entry: 1.80,  stop: 0,    target: 9,    bucket: "Tail" },
+    ],
+  },
+  {
+    id: "regime", name: "Regime Change / US Confrontation", shortName: "Regime",
+    color: "#FFD166", probability: 0.35, horizon: "6–24 mo", type: "TACTICAL · FI",
+    thesis: "Escalating US confrontation with pariah states (Cuba, North Korea, Venezuela, Iran) triggers sanctions cascades, capital controls, and sovereign credit repricing. Expressed entirely via fixed income and rate instruments — no equity exposure. Proximity-effect on EM sovereign spreads and US Treasury curve.",
+    trades: [
+      { asset: "US 2Y Treasury (Long)",  instrument: "Gov Bond / Futures", direction: "LONG",      conviction: "HIGH",   entry: 99.20, stop: 98.50, target: 100.80, bucket: "Rates — Safe Haven" },
+      { asset: "US 30Y Treasury (Short)", instrument: "Gov Bond / Futures", direction: "SHORT",     conviction: "MEDIUM", entry: 95.50, stop: 97.20, target: 90.00,  bucket: "Rates — Curve Steepen" },
+      { asset: "EM Sovereign CDS (Prot.)",instrument: "Credit Default Swap",direction: "BUY PROT", conviction: "HIGH",   entry: 185,   stop: 145,   target: 380,    bucket: "Sovereign Credit" },
+      { asset: "Cuba/NK Proxy: VZ Bonds", instrument: "Distressed Sov Bond", direction: "SHORT",    conviction: "LOW",    entry: 32.00, stop: 36.00, target: 18.00,  bucket: "Distressed Sov" },
+      { asset: "iShares EM Bond Put",     instrument: "Options on ETF",      direction: "LONG PUT", conviction: "TAIL",   entry: 1.90,  stop: 0,     target: 9.50,   bucket: "Tail — EM Credit" },
+    ],
+  },
+];
+
+// ─── OPPORTUNISTIC MACRO SLEEVE ───────────────────────────────────────────────
+// Allocated based on macro regime / leading indicator signals
+// Each position has a signal_source, indicator, current_read, and signal direction
+const OPPO_POSITIONS = [
+  {
+    id: "yield_curve",
+    category: "MACRO RATES",
+    color: "#A78BFA",
+    asset: "UST 2s10s Curve Steepener",
+    instrument: "Rate Futures Spread",
+    direction: "LONG STEEPENER",
+    conviction: "HIGH",
+    entry: -42,   // bps (inverted)
+    stop: -65,
+    target: 25,
+    bucket: "Yield Curve",
+    alloc_pct: 0.28,
+    signal: { indicator: "Yield Curve (2s10s)", read: "-42 bps", direction: "Steepening", strength: 82 },
+    rationale: "Fed rate cut cycle beginning while long-end pricing inflation premium. Historically curve re-steepens 12–18mo after initial inversion peak.",
+  },
+  {
+    id: "ig_credit",
+    category: "CREDIT",
+    color: "#34D399",
+    asset: "Investment Grade Corp Bond",
+    instrument: "LQD ETF / CDX IG",
+    direction: "LONG",
+    conviction: "MEDIUM",
+    entry: 108.50,
+    stop: 105.20,
+    target: 115.00,
+    bucket: "IG Credit",
+    alloc_pct: 0.20,
+    signal: { indicator: "IG Credit Spread (OAS)", read: "118 bps", direction: "Compressing", strength: 65 },
+    rationale: "Spreads above 5yr median with positive momentum. IG defaults remain low. Carry + spread compression thesis.",
+  },
+  {
+    id: "em_local",
+    category: "SOVEREIGN",
+    color: "#FBBF24",
+    asset: "EM Local Currency Bonds",
+    instrument: "EMLC ETF",
+    direction: "LONG",
+    conviction: "MEDIUM",
+    entry: 34.20,
+    stop: 32.10,
+    target: 38.50,
+    bucket: "EM Sovereign",
+    alloc_pct: 0.18,
+    signal: { indicator: "DXY Index (USD)", read: "103.4", direction: "Weakening", strength: 58 },
+    rationale: "Weakening USD + EM central banks ahead of the hiking cycle. Brazil, India, Indonesia carry attractive in real terms.",
+  },
+  {
+    id: "hy_credit",
+    category: "CREDIT",
+    color: "#F87171",
+    asset: "High Yield Credit Short",
+    instrument: "HYG Put / CDX HY",
+    direction: "SHORT / BUY PROT",
+    conviction: "LOW",
+    entry: 78.50,
+    stop: 81.20,
+    target: 70.00,
+    bucket: "HY Credit",
+    alloc_pct: 0.14,
+    signal: { indicator: "HY Spread (OAS)", read: "312 bps", direction: "Widening Risk", strength: 55 },
+    rationale: "HY spreads at tight end of range. Default cycle lagged indicator pointing to deterioration in B/CCC cohort over 12–18mo.",
+  },
+  {
+    id: "breakeven",
+    category: "MACRO RATES",
+    color: "#60A5FA",
+    asset: "10Y Breakeven Inflation",
+    instrument: "TIP / Nominal Spread",
+    direction: "LONG BREAKEVEN",
+    conviction: "MEDIUM",
+    entry: 2.18,
+    stop: 1.95,
+    target: 2.65,
+    bucket: "Inflation",
+    alloc_pct: 0.12,
+    signal: { indicator: "CPI YoY", read: "3.2%", direction: "Sticky / Upside Risk", strength: 60 },
+    rationale: "Breakevens cheap relative to realized CPI path. Energy supply shocks + fiscal dominance thesis supports inflation re-acceleration.",
+  },
+  {
+    id: "sovereign_gold",
+    category: "SOVEREIGN",
+    color: "#FCD34D",
+    asset: "Gold (Sovereign Reserve Play)",
+    instrument: "Spot / GLD",
+    direction: "LONG",
+    conviction: "HIGH",
+    entry: 2050,
+    stop: 1965,
+    target: 2400,
+    bucket: "De-dollarization",
+    alloc_pct: 0.08,
+    signal: { indicator: "Central Bank Gold Demand", read: "1,037t (2023)", direction: "Accelerating", strength: 88 },
+    rationale: "BRICS+ central bank gold accumulation structural bid. Negative real rates + de-dollarization = reserve diversification catalyst.",
+  },
+];
+
+// ─── SIZING ENGINE ─────────────────────────────────────────────────────────────
+function buildGeoCalcs(themes, budget) {
+  const totalProb = themes.reduce((s, t) => s + t.probability, 0);
+  return themes.map(theme => {
+    const probShare = theme.probability / totalProb;
+    const themeBudget = budget * probShare;
+    const totalConvW = theme.trades.reduce((s, t) => s + CONV_WEIGHTS[t.conviction], 0);
+    const trades = theme.trades.map(tr => {
+      const tradeShare = CONV_WEIGHTS[tr.conviction] / totalConvW;
+      const riskDollars = themeBudget * tradeShare;
+      const stopDist = Math.abs(tr.entry - (tr.stop || 0));
+      let notional, rr, potentialGain;
+      if (tr.conviction === "TAIL") {
+        notional = riskDollars;
+        rr = tr.entry > 0 ? (tr.target - tr.entry) / tr.entry : 0;
+        potentialGain = tr.entry > 0 ? riskDollars * ((tr.target / tr.entry) - 1) : 0;
+      } else {
+        notional = stopDist > 0 ? (riskDollars / stopDist) * tr.entry : 0;
+        rr = stopDist > 0 ? Math.abs(tr.target - tr.entry) / stopDist : 0;
+        potentialGain = stopDist > 0 ? (riskDollars / stopDist) * Math.abs(tr.target - tr.entry) : 0;
+      }
+      return { ...tr, riskDollars, notional, stopDist, rr, potentialGain, tradeShare };
+    });
+    const totalRisk   = trades.reduce((s, t) => s + t.riskDollars, 0);
+    const totalUpside = trades.reduce((s, t) => s + t.potentialGain, 0);
+    const avgRR = trades.filter(t => t.conviction !== "TAIL").reduce((s, t) => s + t.rr, 0) /
+                  (trades.filter(t => t.conviction !== "TAIL").length || 1);
+    return { ...theme, trades, totalRisk, totalUpside, avgRR, themeBudget, probShare };
+  });
+}
+
+function buildOppoCalcs(positions, budget) {
+  return positions.map(pos => {
+    const allocated = budget * pos.alloc_pct;
+    const stopDist = Math.abs(pos.entry - pos.stop);
+    const notional = stopDist > 0 ? (allocated / stopDist) * pos.entry : allocated;
+    const rr = stopDist > 0 ? Math.abs(pos.target - pos.entry) / stopDist : 0;
+    const potentialGain = stopDist > 0 ? (allocated / stopDist) * Math.abs(pos.target - pos.entry) : 0;
+    return { ...pos, allocated, notional, rr, potentialGain };
+  });
+}
+
+// ─── FORMATTING ────────────────────────────────────────────────────────────────
+const f$ = n => n >= 1e6 ? `$${(n/1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n).toLocaleString()}` : `$${n.toFixed(0)}`;
+const fP = n => `${(n*100).toFixed(1)}%`;
+const fPrice = n => n >= 1000 ? n.toLocaleString("en-US",{maximumFractionDigits:0}) : n >= 10 ? n.toFixed(2) : n.toFixed(3);
+
+// ─── STYLES ────────────────────────────────────────────────────────────────────
+const S = `
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#04070E;--s1:#090E1C;--s2:#0D1525;--s3:#12202E;--bd:#182840;--bd2:#1E3450;--tx:#BDD0E8;--tx2:#6A8AAA;--tx3:#2E4560}
+.root{background:var(--bg);min-height:100vh;font-family:'JetBrains Mono',monospace;color:var(--tx);font-size:11px}
+.inn{position:relative}
+
+/* HEADER */
+.hdr{padding:20px 28px 16px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:flex-end;background:linear-gradient(180deg,rgba(9,14,28,0.9) 0%,transparent)}
+.hdr-ey{font-size:8px;letter-spacing:5px;color:var(--tx3);margin-bottom:4px}
+.hdr-t{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#E4F0FF;letter-spacing:-0.3px;line-height:1.1}
+.hdr-r{text-align:right}
+.hdr-nl{font-size:8px;color:var(--tx3);letter-spacing:3px;margin-bottom:2px}
+.hdr-nv{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:#E4F0FF}
+
+/* ALLOCATION STRIP */
+.astrip{display:flex;border-bottom:1px solid var(--bd);height:56px}
+.aseg{display:flex;flex-direction:column;justify-content:center;padding:0 16px;border-right:1px solid var(--bd);position:relative;overflow:hidden;transition:all 0.2s;cursor:default}
+.aseg-fill{position:absolute;inset:0;opacity:0.07}
+.aseg-label{font-size:7px;letter-spacing:3px;color:var(--tx3);margin-bottom:3px;position:relative}
+.aseg-val{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;position:relative}
+.aseg-pct{font-size:8px;color:var(--tx3);margin-top:1px;position:relative}
+.aseg:last-child{border-right:none}
+
+/* TABS */
+.tabs{display:flex;padding:0 28px;border-bottom:1px solid var(--bd);background:var(--s1)}
+.tab{background:none;border:none;border-bottom:2px solid transparent;padding:10px 16px 9px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;color:var(--tx3);transition:all 0.2s;margin-bottom:-1px}
+.tab:hover{color:var(--tx2)}
+.tab.on{color:#E4F0FF;border-bottom-color:#E4F0FF}
+.tab-badge{display:inline-block;padding:1px 5px;border-radius:2px;font-size:7px;margin-left:5px;vertical-align:middle}
+
+/* MAIN */
+.main{padding:18px 28px}
+
+/* OVERVIEW CARDS */
+.ov-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.ov-card{border:1px solid var(--bd);border-radius:4px;padding:14px;background:var(--s1);text-align:center}
+.ov-label{font-size:7px;letter-spacing:3px;color:var(--tx3);margin-bottom:8px}
+.ov-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;line-height:1}
+.ov-sub{font-size:8px;color:var(--tx3);margin-top:6px}
+
+/* ALLOCATION PIE-ESQUE BAR */
+.alloc-bar-wrap{margin-bottom:18px}
+.alloc-bar-label{font-size:7px;letter-spacing:4px;color:var(--tx3);margin-bottom:8px}
+.alloc-bar{height:6px;border-radius:3px;display:flex;gap:2px;overflow:hidden;margin-bottom:8px}
+.alloc-seg{height:100%;border-radius:1px;transition:opacity 0.2s}
+.alloc-legend{display:flex;gap:16px;flex-wrap:wrap}
+.alloc-leg-item{display:flex;align-items:center;gap:5px}
+.alloc-leg-dot{width:6px;height:6px;border-radius:1px}
+.alloc-leg-txt{font-size:8px;color:var(--tx3)}
+.alloc-leg-val{font-size:8px;font-weight:600}
+
+/* GEO THEME GRID */
+.tgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}
+.tc{border:1px solid var(--bd);border-radius:4px;padding:10px 9px;cursor:pointer;transition:all 0.18s;background:var(--s1);position:relative;overflow:hidden}
+.tc:hover,.tc.on{background:var(--s2)}
+.tc-acc{position:absolute;top:0;left:0;right:0;height:2px}
+.tc-type{font-size:7px;letter-spacing:2px;margin-bottom:5px;opacity:0.7}
+.tc-name{font-family:'Syne',sans-serif;font-size:9px;font-weight:700;line-height:1.3;margin-bottom:4px}
+.tc-hor{font-size:7px;color:var(--tx3);margin-bottom:7px}
+.tc-prow{display:flex;align-items:center;gap:4px;margin-bottom:4px}
+.tc-pt{flex:1;height:2px;background:var(--bd);border-radius:1px;overflow:hidden}
+.tc-pf{height:100%;border-radius:1px}
+.tc-pv{font-size:7px;font-weight:700}
+.tc-bud{font-size:9px;font-weight:600}
+.tc-budl{font-size:7px;color:var(--tx3);margin-top:1px}
+
+/* THESIS */
+.thesis{padding:10px 13px;border-radius:3px;margin-bottom:12px;border-left:2px solid;font-size:9px;color:var(--tx2);line-height:1.7}
+.thesis-tag{font-size:7px;letter-spacing:4px;display:block;margin-bottom:3px}
+
+/* SIZING NOTE */
+.snote{display:flex;align-items:center;gap:6px;padding:6px 11px;background:rgba(255,209,102,0.04);border:1px solid rgba(255,209,102,0.12);border-radius:3px;margin-bottom:12px;font-size:8px;color:#FFD166;letter-spacing:1px}
+
+/* TRADE TABLE */
+.tt{border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+.trow{display:grid;grid-template-columns:1.5fr 68px 76px 72px 72px 72px 92px 88px 62px 90px;padding:9px 12px;border-bottom:1px solid var(--bd);align-items:center;transition:background 0.1s;gap:3px;font-size:9px}
+.trow.h{background:var(--s2);font-size:7px;letter-spacing:2px;color:var(--tx3);padding:7px 12px}
+.trow:not(.h):hover{background:rgba(24,40,64,0.5)}
+.trow:last-child{border-bottom:none}
+.t-a{font-family:'Syne',sans-serif;font-weight:700;font-size:10px;color:#E4F0FF}
+.t-m{font-size:7px;color:var(--tx3);margin-top:1px;letter-spacing:1px}
+.rsb{display:flex;align-items:center;gap:3px;margin-top:2px}
+.rst{flex:1;height:2px;background:var(--bd);border-radius:1px;overflow:hidden;max-width:36px}
+.rsf{height:100%;border-radius:1px}
+.dbadge{display:inline-block;padding:2px 5px;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:1px}
+.cpill{display:inline-flex;align-items:center;gap:3px;font-size:7px;font-weight:600}
+.cpip{width:3px;height:3px;border-radius:50%}
+
+/* SUBTOTAL */
+.subb{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--s2);border:1px solid var(--bd);border-radius:4px;margin-top:8px}
+.sub-ms{display:flex;gap:18px}
+.sub-m{text-align:right}
+.sub-l{font-size:7px;color:var(--tx3);letter-spacing:2px;margin-bottom:2px}
+.sub-v{font-family:'Syne',sans-serif;font-weight:700;font-size:12px}
+
+/* OPPO TABLE */
+.oppo-grid{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.oppo-card{border:1px solid var(--bd);border-radius:4px;overflow:hidden;background:var(--s1)}
+.oppo-hdr{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd)}
+.oppo-body{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;gap:12px;padding:10px 14px;align-items:center}
+.oppo-signal{padding:8px 14px;background:rgba(255,255,255,0.02);border-top:1px solid var(--bd);display:flex;align-items:center;gap:10px;font-size:8px;color:var(--tx3)}
+.sig-bar-track{width:80px;height:4px;background:var(--bd);border-radius:2px;overflow:hidden}
+.sig-bar-fill{height:100%;border-radius:2px}
+.oppo-col{text-align:right}
+.oppo-col-label{font-size:7px;color:var(--tx3);letter-spacing:2px;margin-bottom:3px}
+.oppo-col-val{font-size:10px;font-weight:600}
+
+/* CASH */
+.cash-box{border:1px solid var(--bd);border-radius:4px;padding:14px;background:var(--s1);display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.cash-info{}
+.cash-label{font-size:7px;letter-spacing:4px;color:var(--tx3);margin-bottom:6px}
+.cash-val{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:#E4F0FF}
+.cash-sub{font-size:8px;color:var(--tx3);margin-top:3px}
+.cash-constraints{display:flex;gap:12px}
+.cash-con{text-align:center;padding:8px 14px;border:1px solid var(--bd);border-radius:3px}
+.cash-con-label{font-size:7px;letter-spacing:2px;color:var(--tx3);margin-bottom:3px}
+.cash-con-val{font-size:11px;font-weight:600}
+
+/* REGIME CHANGE FI */
+.fi-header{padding:10px 12px;background:rgba(255,209,102,0.06);border:1px solid rgba(255,209,102,0.15);border-radius:4px;margin-bottom:10px;font-size:8px;color:#FFD166;line-height:1.6}
+
+/* FULL SUMMARY */
+.sum-section{border:1px solid var(--bd);border-radius:4px;overflow:hidden;margin-bottom:14px}
+.sum-hdr{padding:10px 14px;background:var(--s2);border-bottom:1px solid var(--bd);font-size:7px;letter-spacing:4px;color:var(--tx3)}
+.sum-row{display:grid;grid-template-columns:1.6fr 80px 80px 90px 90px 70px 80px;padding:10px 14px;border-bottom:1px solid var(--bd);align-items:center;gap:6px;font-size:9px;cursor:pointer;transition:background 0.12s}
+.sum-row:last-child{border-bottom:none}
+.sum-row:hover:not(.sum-row-h){background:rgba(24,40,64,0.4)}
+.sum-row-h{background:var(--s2);font-size:7px;letter-spacing:2px;color:var(--tx3);cursor:default}
+.sum-row-total{background:var(--s3)!important;cursor:default!important}
+
+/* FOOTER */
+.ftr{padding:10px 28px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;font-size:7px;color:var(--tx3);letter-spacing:1px;background:var(--s1)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.fade{animation:fadeUp 0.18s ease forwards}
+`;
+
+// ─── MAIN COMPONENT ────────────────────────────────────────────────────────────
+function MacroPortfolio() {
+  const [activeGeoId, setActiveGeoId] = useState(GEO_THEMES[0].id);
+  const [view, setView] = useState("overview");
+
+  const geoCalcs = useMemo(() => buildGeoCalcs(GEO_THEMES, GEO_BUDGET), []);
+  const oppoCalcs = useMemo(() => buildOppoCalcs(OPPO_POSITIONS, OPPO_BUDGET), []);
+
+  const activeGeo = geoCalcs.find(t => t.id === activeGeoId);
+  const totalGeoProb = GEO_THEMES.reduce((s, t) => s + t.probability, 0);
+
+  const geoTotals = useMemo(() => ({
+    risk:   geoCalcs.reduce((s, t) => s + t.totalRisk, 0),
+    upside: geoCalcs.reduce((s, t) => s + t.totalUpside, 0),
+  }), [geoCalcs]);
+
+  const oppoTotals = useMemo(() => ({
+    risk:   oppoCalcs.reduce((s, p) => s + p.allocated, 0),
+    upside: oppoCalcs.reduce((s, p) => s + p.potentialGain, 0),
+  }), [oppoCalcs]);
+
+  const portfolio = {
+    totalRisk:   geoTotals.risk + oppoTotals.risk + CASH_BUDGET,
+    totalUpside: geoTotals.upside + oppoTotals.upside,
+  };
+
+  const isShort = d => d.includes("SHORT") || d.includes("PUT") || d.includes("PROT");
+
+  // Allocation segments for the bar
+  const allocSegs = [
+    { label: "Geo Themes", color: "#4A90D9", pct: GEO_ALLOC_FINAL, amount: GEO_BUDGET },
+    { label: "Opportunistic", color: "#A78BFA", pct: OPPO_ALLOC_FINAL, amount: OPPO_BUDGET },
+    { label: "Cash", color: "#34D399", pct: CASH_ALLOC, amount: CASH_BUDGET },
+  ];
+
+  const TABS = [
+    { id: "overview",   label: "Overview" },
+    { id: "geo",        label: "Geo Themes",   badge: "7", badgeColor: "#4A90D9" },
+    { id: "oppo",       label: "Opportunistic", badge: "6", badgeColor: "#A78BFA" },
+    { id: "cash",       label: "Cash & Risk",  badge: null },
+  ];
+
+  return (
+    <>
+      <style>{S}</style>
+      <div className="root">
+        <div className="inn">
+
+          {/* HEADER */}
+          <div className="hdr">
+            <div>
+              <div className="hdr-ey">Multi-Sleeve Macro Portfolio · Probability-Weighted</div>
+              <div className="hdr-t">Structured Allocation Framework<br/><span style={{color:"var(--tx2)",fontSize:14,fontWeight:600}}>Geo · Opportunistic · Cash</span></div>
+            </div>
+            <div className="hdr-r">
+              <div className="hdr-nl">PORTFOLIO NAV</div>
+              <div className="hdr-nv">$1,000,000</div>
+              <div style={{fontSize:8,color:"var(--tx3)",marginTop:4,letterSpacing:2}}>
+                {fP(GEO_ALLOC_FINAL)} GEO · {fP(OPPO_ALLOC_FINAL)} OPPO · {fP(CASH_ALLOC)} CASH
+              </div>
+            </div>
+          </div>
+
+          {/* ALLOCATION STRIP */}
+          <div className="astrip">
+            {[
+              { label: "GEOPOLITICAL THEMES", color: "#4A90D9", pct: GEO_ALLOC_FINAL, amount: GEO_BUDGET,   sub: "≥70% minimum · 7 themes · prob-weighted" },
+              { label: "OPPORTUNISTIC MACRO", color: "#A78BFA", pct: OPPO_ALLOC_FINAL, amount: OPPO_BUDGET, sub: "≤25% max · rates / credit / sovereign" },
+              { label: "CASH BUFFER",         color: "#34D399", pct: CASH_ALLOC,       amount: CASH_BUDGET,  sub: "2–5% range · target 3% · T-Bills" },
+              { label: "TOTAL DEPLOYED",      color: "#FFD166", pct: 1 - CASH_ALLOC,   amount: NAV - CASH_BUDGET, sub: "Risk-on capital" },
+            ].map(seg => (
+              <div key={seg.label} className="aseg" style={{ flex: seg.label === "TOTAL DEPLOYED" ? "0 0 180px" : 1 }}>
+                <div className="aseg-fill" style={{ background: seg.color }} />
+                <div className="aseg-label" style={{ color: seg.color }}>{seg.label}</div>
+                <div className="aseg-val" style={{ color: seg.color }}>
+                  {f$(seg.amount)} <span style={{fontFamily:"'JetBrains Mono'",fontSize:11,fontWeight:400,color:seg.color+"90"}}>{fP(seg.pct)}</span>
+                </div>
+                <div className="aseg-pct">{seg.sub}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* TABS */}
+          <div className="tabs">
+            {TABS.map(t => (
+              <button key={t.id} className={`tab ${view===t.id?"on":""}`} onClick={()=>setView(t.id)}>
+                {t.label}
+                {t.badge && (
+                  <span className="tab-badge" style={{ background:`${t.badgeColor}20`, color:t.badgeColor, border:`1px solid ${t.badgeColor}30` }}>
+                    {t.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <div className="main">
+
+            {/* ── OVERVIEW ── */}
+            {view === "overview" && (
+              <div className="fade">
+                <div className="ov-grid">
+                  {[
+                    { l:"GEO BUDGET", v:f$(GEO_BUDGET), s:`${fP(GEO_ALLOC_FINAL)} NAV · 7 prob-weighted themes`, c:"#4A90D9" },
+                    { l:"OPPO BUDGET", v:f$(OPPO_BUDGET), s:`${fP(OPPO_ALLOC_FINAL)} NAV · 6 macro positions`, c:"#A78BFA" },
+                    { l:"CASH BUFFER", v:f$(CASH_BUDGET), s:`${fP(CASH_ALLOC)} target (2–5% range)`, c:"#34D399" },
+                    { l:"MAX PORTFOLIO UPSIDE", v:f$(portfolio.totalUpside), s:fP(portfolio.totalUpside/NAV)+" of NAV", c:"#2DC653" },
+                  ].map(m=>(
+                    <div key={m.l} className="ov-card">
+                      <div className="ov-label">{m.l}</div>
+                      <div className="ov-val" style={{color:m.c}}>{m.v}</div>
+                      <div className="ov-sub">{m.s}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Allocation bar */}
+                <div className="alloc-bar-wrap">
+                  <div className="alloc-bar-label">PORTFOLIO ALLOCATION — CAPITAL DISTRIBUTION</div>
+                  <div className="alloc-bar">
+                    {allocSegs.map(s => (
+                      <div key={s.label} className="alloc-seg" style={{ width:fP(s.pct), background:s.color }} />
+                    ))}
+                  </div>
+                  <div className="alloc-legend">
+                    {allocSegs.map(s => (
+                      <div key={s.label} className="alloc-leg-item">
+                        <div className="alloc-leg-dot" style={{background:s.color}} />
+                        <span className="alloc-leg-txt">{s.label}</span>
+                        <span className="alloc-leg-val" style={{color:s.color}}>{f$(s.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Summary table */}
+                <div className="sum-section">
+                  <div className="sum-hdr">SLEEVE SUMMARY</div>
+                  <div className="sum-row sum-row-h">
+                    <span>SLEEVE / THEME</span><span>PROB</span><span>TYPE</span>
+                    <span style={{textAlign:"right"}}>ALLOCATED</span>
+                    <span style={{textAlign:"right"}}>MAX UPSIDE</span>
+                    <span style={{textAlign:"center"}}>R/R</span>
+                    <span style={{textAlign:"right"}}>% NAV</span>
+                  </div>
+
+                  {geoCalcs.map(th => (
+                    <div key={th.id} className="sum-row" onClick={()=>{setActiveGeoId(th.id);setView("geo")}}>
+                      <div>
+                        <span style={{color:th.color,fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:10}}>{th.name}</span>
+                        <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{th.type} · {th.horizon}</div>
+                      </div>
+                      <div><span style={{color:th.color,fontSize:9,fontWeight:700}}>{fP(th.probability)}</span></div>
+                      <div style={{fontSize:7}}><span style={{color:th.type.includes("STRUCTURAL")?"#2DC653":"#F48C06",background:th.type.includes("STRUCTURAL")?"rgba(45,198,83,0.1)":"rgba(244,140,6,0.1)",padding:"2px 5px",borderRadius:2}}>{th.type.split(" ")[0]}</span></div>
+                      <div style={{textAlign:"right",fontWeight:600,color:"#FFD166"}}>{f$(th.themeBudget)}</div>
+                      <div style={{textAlign:"right",color:"#2DC653",fontWeight:600}}>{f$(th.totalUpside)}</div>
+                      <div style={{textAlign:"center",fontFamily:"'Syne',sans-serif",fontWeight:700,color:th.color}}>{th.avgRR.toFixed(1)}×</div>
+                      <div style={{textAlign:"right",color:"var(--tx3)"}}>{fP(th.themeBudget/NAV)}</div>
+                    </div>
+                  ))}
+
+                  <div className="sum-row" style={{background:"rgba(167,139,250,0.04)",cursor:"default"}} onClick={()=>setView("oppo")}>
+                    <div><span style={{color:"#A78BFA",fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:10}}>Opportunistic Macro Sleeve</span>
+                      <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>Rates · Credit · Sovereign · Macro</div>
+                    </div>
+                    <div><span style={{color:"var(--tx3)",fontSize:9}}>Signal-based</span></div>
+                    <div style={{fontSize:7}}><span style={{color:"#A78BFA",background:"rgba(167,139,250,0.1)",padding:"2px 5px",borderRadius:2}}>OPPORTUNISTIC</span></div>
+                    <div style={{textAlign:"right",fontWeight:600,color:"#FFD166"}}>{f$(OPPO_BUDGET)}</div>
+                    <div style={{textAlign:"right",color:"#2DC653",fontWeight:600}}>{f$(oppoTotals.upside)}</div>
+                    <div style={{textAlign:"center",fontFamily:"'Syne',sans-serif",fontWeight:700,color:"#A78BFA"}}>{(oppoTotals.upside/oppoTotals.risk).toFixed(1)}×</div>
+                    <div style={{textAlign:"right",color:"var(--tx3)"}}>{fP(OPPO_BUDGET/NAV)}</div>
+                  </div>
+
+                  <div className="sum-row" style={{background:"rgba(52,211,153,0.04)",cursor:"default"}}>
+                    <div><span style={{color:"#34D399",fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:10}}>Cash Buffer</span>
+                      <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>T-Bills / Money Market · 2–5% range</div>
+                    </div>
+                    <div><span style={{color:"var(--tx3)",fontSize:9}}>N/A</span></div>
+                    <div style={{fontSize:7}}><span style={{color:"#34D399",background:"rgba(52,211,153,0.1)",padding:"2px 5px",borderRadius:2}}>CASH</span></div>
+                    <div style={{textAlign:"right",fontWeight:600,color:"#FFD166"}}>{f$(CASH_BUDGET)}</div>
+                    <div style={{textAlign:"right",color:"var(--tx3)"}}>~{f$(CASH_BUDGET*0.053)}/yr</div>
+                    <div style={{textAlign:"center",color:"var(--tx3)"}}>5.3%</div>
+                    <div style={{textAlign:"right",color:"var(--tx3)"}}>{fP(CASH_ALLOC)}</div>
+                  </div>
+
+                  <div className="sum-row sum-row-total" style={{background:"var(--s3)",cursor:"default",borderTop:"1px solid var(--bd2)"}}>
+                    <div><span style={{color:"#E4F0FF",fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:11}}>PORTFOLIO TOTAL</span></div>
+                    <div></div><div></div>
+                    <div style={{textAlign:"right",fontWeight:700,color:"#E4F0FF",fontFamily:"'Syne',sans-serif",fontSize:12}}>{f$(NAV)}</div>
+                    <div style={{textAlign:"right",fontWeight:700,color:"#2DC653",fontFamily:"'Syne',sans-serif",fontSize:12}}>{f$(portfolio.totalUpside)}</div>
+                    <div style={{textAlign:"center",fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:12,color:"#FFD166"}}>{(portfolio.totalUpside/(geoTotals.risk+oppoTotals.risk)).toFixed(1)}×</div>
+                    <div style={{textAlign:"right",color:"#E4F0FF",fontWeight:700}}>100%</div>
+                  </div>
+                </div>
+
+                {/* Constraint callouts */}
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
+                  {[
+                    { label:"GEO MINIMUM MET", check:GEO_ALLOC_FINAL>=0.70, val:fP(GEO_ALLOC_FINAL), req:"≥70%" },
+                    { label:"CASH IN RANGE",   check:CASH_ALLOC>=0.02&&CASH_ALLOC<=0.05, val:fP(CASH_ALLOC), req:"2–5%" },
+                    { label:"OPPO WITHIN CAP", check:OPPO_ALLOC_FINAL<=0.25, val:fP(OPPO_ALLOC_FINAL), req:"≤25%" },
+                  ].map(c=>(
+                    <div key={c.label} style={{border:`1px solid ${c.check?"rgba(45,198,83,0.25)":"rgba(232,93,4,0.25)"}`,borderRadius:3,padding:"10px 14px",background:c.check?"rgba(45,198,83,0.04)":"rgba(232,93,4,0.04)",display:"flex",gap:10,alignItems:"center"}}>
+                      <div style={{width:18,height:18,borderRadius:2,background:c.check?"rgba(45,198,83,0.15)":"rgba(232,93,4,0.15)",color:c.check?"#2DC653":"#E85D04",border:`1px solid ${c.check?"rgba(45,198,83,0.3)":"rgba(232,93,4,0.3)"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,flexShrink:0}}>
+                        {c.check?"✓":"!"}
+                      </div>
+                      <div>
+                        <div style={{fontSize:7,letterSpacing:2,color:"var(--tx3)",marginBottom:2}}>{c.label}</div>
+                        <div style={{fontSize:12,fontWeight:700,color:c.check?"#2DC653":"#E85D04",fontFamily:"'Syne',sans-serif"}}>{c.val}</div>
+                        <div style={{fontSize:7,color:"var(--tx3)"}}>Requirement: {c.req}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── GEO THEMES ── */}
+            {view === "geo" && (
+              <div className="fade" key={activeGeoId}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+                  <div style={{fontSize:8,color:"var(--tx3)",letterSpacing:3}}>GEO BUDGET: <span style={{color:"#4A90D9",fontWeight:700}}>{f$(GEO_BUDGET)}</span> ({fP(GEO_ALLOC_FINAL)} NAV) · PROB-WEIGHTED ACROSS 7 THEMES</div>
+                </div>
+
+                <div className="tgrid">
+                  {geoCalcs.map(th => {
+                    const isOn = th.id === activeGeoId;
+                    return (
+                      <div key={th.id} className={`tc ${isOn?"on":""}`}
+                        style={{borderColor:isOn?`${th.color}55`:undefined}}
+                        onClick={()=>setActiveGeoId(th.id)}>
+                        <div className="tc-acc" style={{background:isOn?th.color:"transparent"}} />
+                        <div className="tc-type" style={{color:th.color}}>{th.type}</div>
+                        <div className="tc-name" style={{color:isOn?"#E4F0FF":"var(--tx2)"}}>{th.name}</div>
+                        <div className="tc-hor">{th.horizon}</div>
+                        <div className="tc-prow">
+                          <div className="tc-pt"><div className="tc-pf" style={{width:fP(th.probability),background:th.color}} /></div>
+                          <div className="tc-pv" style={{color:th.color}}>{fP(th.probability)}</div>
+                        </div>
+                        <div className="tc-bud" style={{color:isOn?th.color:"var(--tx2)"}}>{f$(th.themeBudget)}</div>
+                        <div className="tc-budl">{fP(th.probShare)} of budget</div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Regime change FI note */}
+                {activeGeoId === "regime" && (
+                  <div className="fi-header">
+                    <strong style={{letterSpacing:2}}>⚠ FIXED INCOME ONLY THEME</strong> — Regime Change / US Confrontation is expressed entirely via sovereign bonds, rate futures, credit default swaps, and distressed debt instruments. No equity exposure. Rationale: pariah-state proxies trade through bond markets (sovereign spreads, CDS) not equities. US rate positioning captures flight-to-quality + curve effects of geopolitical escalation.
+                  </div>
+                )}
+
+                <div className="thesis" style={{borderColor:activeGeo.color,background:`${activeGeo.color}08`}}>
+                  <span className="thesis-tag" style={{color:activeGeo.color}}>THESIS</span>
+                  {activeGeo.thesis}
+                </div>
+
+                <div className="snote">
+                  <span>⚡</span>
+                  <span>Budget <strong>{f$(activeGeo.themeBudget)}</strong> ({fP(activeGeo.probability)} prob · {fP(activeGeo.probShare)} of Σ {fP(totalGeoProb)} prob-weight). Trades sized by conviction within this budget.</span>
+                </div>
+
+                <div className="tt">
+                  <div className="trow h">
+                    <span>ASSET</span><span>DIR</span><span>CONVICTION</span>
+                    <span style={{textAlign:"right"}}>ENTRY</span>
+                    <span style={{textAlign:"right"}}>STOP</span>
+                    <span style={{textAlign:"right"}}>TARGET</span>
+                    <span style={{textAlign:"right"}}>AT RISK</span>
+                    <span style={{textAlign:"right"}}>NOTIONAL</span>
+                    <span style={{textAlign:"center"}}>R/R</span>
+                    <span style={{textAlign:"right"}}>UPSIDE</span>
+                  </div>
+                  {activeGeo.trades.map((tr, i) => {
+                    const short = isShort(tr.direction);
+                    const cc = CONV_COLORS[tr.conviction];
+                    const maxR = Math.max(...activeGeo.trades.map(t=>t.riskDollars));
+                    return (
+                      <div key={i} className="trow">
+                        <div>
+                          <div className="t-a">{tr.asset}</div>
+                          <div className="t-m">{tr.bucket} · {tr.instrument}</div>
+                          <div className="rsb">
+                            <div className="rst"><div className="rsf" style={{width:`${(tr.riskDollars/maxR)*100}%`,background:activeGeo.color}} /></div>
+                            <span style={{fontSize:7,color:"var(--tx3)"}}>{fP(tr.tradeShare)}</span>
+                          </div>
+                        </div>
+                        <div><span className="dbadge" style={{background:short?"rgba(232,93,4,0.12)":"rgba(45,198,83,0.12)",color:short?"#E85D04":"#2DC653",border:`1px solid ${short?"#E85D0422":"#2DC65322"}`}}>
+                          {tr.conviction==="TAIL"?"TAIL":short?"SHORT":"LONG"}
+                        </span></div>
+                        <div>
+                          <span className="cpill"><span className="cpip" style={{background:cc}} /><span style={{color:cc}}>{tr.conviction}</span></span>
+                          <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{CONV_WEIGHTS[tr.conviction]}× wt</div>
+                        </div>
+                        <div style={{textAlign:"right",color:"var(--tx)"}}>{fPrice(tr.entry)}</div>
+                        <div style={{textAlign:"right",color:"#E85D04"}}>{fPrice(tr.stop)}</div>
+                        <div style={{textAlign:"right",color:"#2DC653"}}>{fPrice(tr.target)}</div>
+                        <div style={{textAlign:"right"}}>
+                          <div style={{color:"#E85D04",fontWeight:600}}>{f$(tr.riskDollars)}</div>
+                          <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{fP(tr.riskDollars/NAV)} NAV</div>
+                        </div>
+                        <div style={{textAlign:"right",color:"var(--tx3)",fontSize:8}}>{f$(tr.notional)}</div>
+                        <div style={{textAlign:"center",fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:10,color:activeGeo.color}}>{tr.rr.toFixed(1)}×</div>
+                        <div style={{textAlign:"right",color:"#2DC653",fontWeight:600}}>{f$(tr.potentialGain)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="subb" style={{borderColor:`${activeGeo.color}30`}}>
+                  <div>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:11,color:activeGeo.color}}>{activeGeo.name}</div>
+                    <div style={{fontSize:7,color:`${activeGeo.color}70`,marginTop:2}}>{fP(activeGeo.probability)} prob · {activeGeo.horizon}</div>
+                  </div>
+                  <div className="sub-ms">
+                    {[["BUDGET",f$(activeGeo.themeBudget),"#FFD166"],["AT RISK",f$(activeGeo.totalRisk),"#E85D04"],["UPSIDE",f$(activeGeo.totalUpside),"#2DC653"],["AVG R/R",activeGeo.avgRR.toFixed(1)+"×",activeGeo.color]]
+                      .map(([l,v,c])=>(
+                        <div key={l} className="sub-m">
+                          <div className="sub-l">{l}</div>
+                          <div className="sub-v" style={{color:c}}>{v}</div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── OPPORTUNISTIC ── */}
+            {view === "oppo" && (
+              <div className="fade">
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+                  <div>
+                    <div style={{fontSize:8,color:"var(--tx3)",letterSpacing:3,marginBottom:4}}>OPPORTUNISTIC MACRO SLEEVE — LEADING INDICATOR DRIVEN</div>
+                    <div style={{fontSize:8,color:"#A78BFA"}}>Budget: <strong>{f$(OPPO_BUDGET)}</strong> ({fP(OPPO_ALLOC_FINAL)} NAV) · Positions sized by signal strength · Max 25% NAV constraint</div>
+                  </div>
+                  <div style={{textAlign:"right",border:"1px solid var(--bd)",borderRadius:3,padding:"8px 12px",background:"var(--s1)"}}>
+                    <div style={{fontSize:7,color:"var(--tx3)",letterSpacing:2,marginBottom:3}}>SLEEVE UPSIDE</div>
+                    <div style={{fontFamily:"'Syne',sans-serif",fontSize:16,fontWeight:700,color:"#2DC653"}}>{f$(oppoTotals.upside)}</div>
+                  </div>
+                </div>
+
+                <div className="oppo-grid">
+                  {oppoCalcs.map(pos => (
+                    <div key={pos.id} className="oppo-card">
+                      <div className="oppo-hdr">
+                        <div style={{display:"flex",alignItems:"center",gap:8}}>
+                          <div style={{width:3,height:28,background:pos.color,borderRadius:2}} />
+                          <div>
+                            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:2}}>
+                              <span style={{fontSize:7,letterSpacing:3,color:pos.color,fontWeight:600}}>{pos.category}</span>
+                              <span style={{fontSize:7,color:"var(--tx3)",background:"var(--s2)",padding:"1px 5px",borderRadius:2,border:"1px solid var(--bd)"}}>{pos.bucket}</span>
+                            </div>
+                            <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:12,color:"#E4F0FF"}}>{pos.asset}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{pos.instrument}</div>
+                          </div>
+                        </div>
+                        <div style={{textAlign:"right"}}>
+                          <div style={{fontSize:7,color:"var(--tx3)",letterSpacing:2,marginBottom:2}}>ALLOCATED</div>
+                          <div style={{fontFamily:"'Syne',sans-serif",fontSize:14,fontWeight:700,color:"#FFD166"}}>{f$(pos.allocated)}</div>
+                          <div style={{fontSize:7,color:"var(--tx3)"}}>{fP(pos.alloc_pct)} of oppo budget</div>
+                        </div>
+                      </div>
+
+                      <div className="oppo-body">
+                        <div>
+                          <div style={{fontSize:7,color:"var(--tx3)",marginBottom:3}}>RATIONALE</div>
+                          <div style={{fontSize:8,color:"var(--tx2)",lineHeight:1.6}}>{pos.rationale}</div>
+                        </div>
+                        {[
+                          { l:"DIRECTION", v:<span style={{color:isShort(pos.direction)?"#E85D04":"#2DC653",fontWeight:700,fontSize:9}}>{pos.direction}</span> },
+                          { l:"ENTRY / STOP", v:`${fPrice(pos.entry)} / ${fPrice(pos.stop)}` },
+                          { l:"TARGET", v:<span style={{color:"#2DC653",fontWeight:600}}>{fPrice(pos.target)}</span> },
+                          { l:"R/R", v:<span style={{color:pos.color,fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:13}}>{pos.rr.toFixed(1)}×</span> },
+                          { l:"MAX UPSIDE", v:<span style={{color:"#2DC653",fontWeight:600}}>{f$(pos.potentialGain)}</span> },
+                        ].map(col=>(
+                          <div key={col.l} className="oppo-col">
+                            <div className="oppo-col-label">{col.l}</div>
+                            <div className="oppo-col-val">{col.v}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="oppo-signal">
+                        <span style={{color:"var(--tx3)",letterSpacing:2}}>SIGNAL:</span>
+                        <span style={{color:pos.color,fontWeight:600}}>{pos.signal.indicator}</span>
+                        <span style={{color:"var(--tx3)"}}>→</span>
+                        <span style={{color:"#E4F0FF"}}>{pos.signal.read}</span>
+                        <span style={{color:pos.color,fontSize:7,letterSpacing:1}}>({pos.signal.direction})</span>
+                        <div className="sig-bar-track">
+                          <div className="sig-bar-fill" style={{width:`${pos.signal.strength}%`,background:pos.color}} />
+                        </div>
+                        <span style={{color:pos.color,fontWeight:700}}>{pos.signal.strength}/100</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Oppo totals */}
+                <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:6}}>
+                  {[
+                    {l:"TOTAL DEPLOYED",v:f$(oppoTotals.risk),c:"#FFD166"},
+                    {l:"MAX UPSIDE",v:f$(oppoTotals.upside),c:"#2DC653"},
+                    {l:"SLEEVE R/R",v:(oppoTotals.upside/oppoTotals.risk).toFixed(1)+"×",c:"#A78BFA"},
+                    {l:"% OF NAV",v:fP(OPPO_ALLOC_FINAL),c:"var(--tx2)"},
+                  ].map(m=>(
+                    <div key={m.l} style={{border:"1px solid var(--bd)",borderRadius:3,padding:"10px 14px",background:"var(--s1)",textAlign:"center"}}>
+                      <div style={{fontSize:7,letterSpacing:3,color:"var(--tx3)",marginBottom:6}}>{m.l}</div>
+                      <div style={{fontFamily:"'Syne',sans-serif",fontSize:16,fontWeight:700,color:m.c}}>{m.v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── CASH & RISK ── */}
+            {view === "cash" && (
+              <div className="fade">
+                <div className="cash-box">
+                  <div className="cash-info">
+                    <div className="cash-label">CASH BUFFER</div>
+                    <div className="cash-val">{f$(CASH_BUDGET)}</div>
+                    <div className="cash-sub">T-Bills / Money Market · ~5.3% annualized yield · ~{f$(CASH_BUDGET*0.053/12)}/month carry</div>
+                  </div>
+                  <div className="cash-constraints">
+                    {[{l:"MINIMUM",v:"2%",ok:true},{l:"TARGET",v:"3%",ok:true},{l:"CURRENT",v:fP(CASH_ALLOC),ok:CASH_ALLOC>=0.02&&CASH_ALLOC<=0.05},{l:"MAXIMUM",v:"5%",ok:true}].map(c=>(
+                      <div key={c.l} className="cash-con" style={{borderColor:c.l==="CURRENT"?(c.ok?"rgba(45,198,83,0.3)":"rgba(232,93,4,0.3)"):"var(--bd)"}}>
+                        <div className="cash-con-label">{c.l}</div>
+                        <div className="cash-con-val" style={{color:c.l==="CURRENT"?(c.ok?"#2DC653":"#E85D04"):"var(--tx2)"}}>{c.v}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Full portfolio risk summary */}
+                <div className="sum-section">
+                  <div className="sum-hdr">FULL PORTFOLIO RISK SUMMARY</div>
+                  <div className="sum-row sum-row-h">
+                    <span>SLEEVE</span><span style={{textAlign:"right"}}>ALLOCATED</span><span style={{textAlign:"right"}}>MAX UPSIDE</span>
+                    <span style={{textAlign:"right"}}>R/R</span><span style={{textAlign:"right"}}>% NAV</span>
+                    <span style={{textAlign:"right"}}>CONSTRAINT</span><span style={{textAlign:"right"}}>STATUS</span>
+                  </div>
+                  {[
+                    {name:"Geopolitical Themes (7)",color:"#4A90D9",alloc:GEO_BUDGET,upside:geoTotals.upside,rr:geoTotals.upside/geoTotals.risk,pct:GEO_ALLOC_FINAL,constraint:"≥70%",ok:GEO_ALLOC_FINAL>=0.70},
+                    {name:"Opportunistic Macro (6)",color:"#A78BFA",alloc:OPPO_BUDGET,upside:oppoTotals.upside,rr:oppoTotals.upside/oppoTotals.risk,pct:OPPO_ALLOC_FINAL,constraint:"≤25%",ok:OPPO_ALLOC_FINAL<=0.25},
+                    {name:"Cash Buffer",            color:"#34D399",alloc:CASH_BUDGET,upside:CASH_BUDGET*0.053,rr:null,pct:CASH_ALLOC,constraint:"2–5%",ok:CASH_ALLOC>=0.02&&CASH_ALLOC<=0.05},
+                  ].map(row=>(
+                    <div key={row.name} className="sum-row" style={{cursor:"default"}}>
+                      <span style={{color:row.color,fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:10}}>{row.name}</span>
+                      <span style={{textAlign:"right",color:"#FFD166",fontWeight:600}}>{f$(row.alloc)}</span>
+                      <span style={{textAlign:"right",color:"#2DC653",fontWeight:600}}>{f$(row.upside)}</span>
+                      <span style={{textAlign:"right",fontFamily:"'Syne',sans-serif",fontWeight:700,color:row.color}}>{row.rr?row.rr.toFixed(1)+"×":"5.3% yield"}</span>
+                      <span style={{textAlign:"right"}}>{fP(row.pct)}</span>
+                      <span style={{textAlign:"right",color:"var(--tx3)",fontSize:8}}>{row.constraint}</span>
+                      <span style={{textAlign:"right"}}>
+                        <span style={{color:row.ok?"#2DC653":"#E85D04",fontWeight:700}}>{row.ok?"✓ PASS":"✗ FAIL"}</span>
+                      </span>
+                    </div>
+                  ))}
+                  <div className="sum-row sum-row-total" style={{cursor:"default",borderTop:"1px solid var(--bd2)"}}>
+                    <span style={{color:"#E4F0FF",fontWeight:700,fontFamily:"'Syne',sans-serif",fontSize:11}}>TOTAL</span>
+                    <span style={{textAlign:"right",fontWeight:700,color:"#E4F0FF",fontFamily:"'Syne',sans-serif",fontSize:12}}>{f$(NAV)}</span>
+                    <span style={{textAlign:"right",fontWeight:700,color:"#2DC653",fontFamily:"'Syne',sans-serif",fontSize:12}}>{f$(portfolio.totalUpside)}</span>
+                    <span style={{textAlign:"right",fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:12,color:"#FFD166"}}>{(portfolio.totalUpside/(GEO_BUDGET+OPPO_BUDGET)).toFixed(1)}×</span>
+                    <span style={{textAlign:"right",fontWeight:700}}>100%</span>
+                    <span></span>
+                    <span style={{textAlign:"right",color:"#2DC653",fontWeight:700}}>✓ ALL PASS</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="ftr">
+            <span>GEO {fP(GEO_ALLOC_FINAL)} · OPPO {fP(OPPO_ALLOC_FINAL)} · CASH {fP(CASH_ALLOC)} · Σ=100%</span>
+            <span>FOR ILLUSTRATIVE PURPOSES ONLY — NOT FINANCIAL ADVICE</span>
+            <span>$1,000,000 NAV · PROB-WEIGHTED · LEADING INDICATOR SIGNALS</span>
+          </div>
+
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── MOUNT ─────────────────────────────────────────────────────────────────────
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(MacroPortfolio));
+document.getElementById('splash').style.opacity = '0';
+setTimeout(() => { const s = document.getElementById('splash'); if(s) s.remove(); }, 500);
+  </script>
+
+
+</body>
+</html>

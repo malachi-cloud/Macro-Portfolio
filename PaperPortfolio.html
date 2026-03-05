@@ -1,0 +1,2131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Paper Portfolio"/>
+  <meta name="theme-color" content="#040710"/>
+  <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIlBhcGVyIFBvcnRmb2xpbyIsCiAgInNob3J0X25hbWUiOiAiUG9ydGZvbGlvIiwKICAiZGVzY3JpcHRpb24iOiAiTGl2ZSBQJkwgdHJhY2tlciDigJQgZ2VvcG9saXRpY2FsIG1hY3JvIHBhcGVyIHBvcnRmb2xpbyIsCiAgInN0YXJ0X3VybCI6ICIuIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMDQwNzEwIiwKICAidGhlbWVfY29sb3IiOiAiIzA0MDcxMCIsCiAgIm9yaWVudGF0aW9uIjogImFueSIsCiAgImljb25zIjogWwogICAgewogICAgICAic3JjIjogImRhdGE6aW1hZ2Uvc3ZnK3htbCw8c3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDEwMCAxMDAnPjxyZWN0IHdpZHRoPScxMDAnIGhlaWdodD0nMTAwJyByeD0nMjAnIGZpbGw9JyUyMzA0MDcxMCcvPjx0ZXh0IHk9JzYyJyB4PSc1MCcgdGV4dC1hbmNob3I9J21pZGRsZScgZm9udC1zaXplPSc1MicgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZmlsbD0nJTIzMkRDNjUzJz5QPC90ZXh0Pjwvc3ZnPiIsCiAgICAgICJzaXplcyI6ICJhbnkiLAogICAgICAidHlwZSI6ICJpbWFnZS9zdmcreG1sIiwKICAgICAgInB1cnBvc2UiOiAiYW55IG1hc2thYmxlIgogICAgfQogIF0KfQ=="/>
+  <title>Paper Portfolio</title>
+  <style>
+    html,body{margin:0;padding:0;background:#040710;height:100%;-webkit-tap-highlight-color:transparent;}
+    #root{height:100%;}
+    #splash{position:fixed;inset:0;background:#040710;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s;}
+    #splash h1{font-family:sans-serif;font-size:20px;font-weight:800;color:#E0EFFF;letter-spacing:2px;margin:0 0 8px;}
+    #splash p{font-family:monospace;font-size:10px;color:#2B4060;letter-spacing:3px;margin:0;}
+  </style>
+</head>
+<body>
+  <div id="splash"><h1>PAPER PORTFOLIO</h1><p>LOADING…</p></div>
+  <div id="root"></div>
+
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+  <script type="text/babel" data-presets="react">
+// ── GLOBALS ───────────────────────────────────────────────────────────────────
+const { useState, useEffect, useCallback, useMemo } = React;
+
+// ── PAPER PORTFOLIO COMPONENT ─────────────────────────────────────────────────
+// React hooks from global
+
+const NAV        = 50_000;
+const CCY        = "£";
+const START_DATE = "2026-03-05";
+const CONV_MULT  = { HIGH:2.0, MEDIUM:1.0, LOW:0.5, TAIL:0.25 };
+
+// ─── DEFAULT THEME REGISTRY ───────────────────────────────────────────────────
+const DEFAULT_THEMES = [
+  { name:"Middle East",  color:"#E85D04", description:"Red Sea disruption, Iran escalation risk, oil supply shock plays" },
+  { name:"Taiwan",       color:"#7209B7", description:"Cross-strait tension, semiconductor supply chain, Asia-Pacific risk-off" },
+  { name:"Deglob",       color:"#0096C7", description:"Nearshoring, friend-shoring, critical minerals, supply chain diversification" },
+  { name:"NATO",         color:"#2DC653", description:"European rearmament, defence spending uplift, cyber warfare" },
+  { name:"AI Infra",     color:"#FF6B6B", description:"GPU compute, data centre buildout, AI software infrastructure" },
+  { name:"Cyber",        color:"#06D6A0", description:"State-sponsored attacks, enterprise security spend, identity platforms" },
+  { name:"Regime",       color:"#FFD166", description:"Pariah state confrontation, EM sovereign credit, US treasury dynamics" },
+  { name:"Opportunistic",color:"#A78BFA", description:"Macro rate trades, credit spreads, inflation, opportunistic positions" },
+];
+
+// ─── SEED POSITIONS ───────────────────────────────────────────────────────────
+const SEED_POSITIONS = [
+  { id:"me_brent",  theme:"Middle East",  themeColor:"#E85D04", sleeve:"geo",  asset:"Brent Crude",     instrument:"Futures",     direction:"LONG",    conviction:"HIGH",   entry:82.50, stop:77.00, target:98.00,  notional:4200, ticker:"BZ=F",   rationale:"Houthi attacks on Red Sea shipping lanes have forced tanker re-routing via Cape of Good Hope, adding 10–14 days transit and reducing effective supply. Any direct Iran-US confrontation risks closure of the Strait of Hormuz — 21% of global oil flows. Supply-side shock with inelastic near-term demand is a textbook oil spike setup." },
+  { id:"me_gold",   theme:"Middle East",  themeColor:"#E85D04", sleeve:"geo",  asset:"Gold",             instrument:"Spot/ETF",    direction:"LONG",    conviction:"HIGH",   entry:2050,  stop:1990,  target:2280,   notional:3100, ticker:"GC=F",   rationale:"Gold is the purest expression of geopolitical risk premium. Middle East escalation drives institutional flight-to-quality while simultaneously pressuring USD through risk-off flows. Central bank gold buying (1,037t in 2023) provides a structural demand floor." },
+  { id:"me_lmt",    theme:"Middle East",  themeColor:"#E85D04", sleeve:"geo",  asset:"LMT",              instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:465,   stop:440,   target:530,    notional:1550, ticker:"LMT",    rationale:"Lockheed Martin is the primary beneficiary of US emergency military aid packages and restocking cycles. Iron Dome interceptors, THAAD deployments, and F-35 orders all accelerate during Middle East escalation. Backlog visibility extends 5+ years." },
+  { id:"me_jets",   theme:"Middle East",  themeColor:"#E85D04", sleeve:"geo",  asset:"JETS ETF",         instrument:"ETF",         direction:"SHORT",   conviction:"MEDIUM", entry:19.50, stop:21.20, target:15.00,  notional:1550, ticker:"JETS",   rationale:"Airlines face a double body blow: fuel costs spike while passenger demand drops sharply on Red Sea route avoidance. JETS ETF provides diversified short exposure across US carriers with significant Israel/Gulf route exposure." },
+  { id:"me_usdinr", theme:"Middle East",  themeColor:"#E85D04", sleeve:"geo",  asset:"USD/INR",          instrument:"FX Fwd",      direction:"LONG",    conviction:"LOW",    entry:83.20, stop:82.00, target:86.50,  notional:780,  ticker:"USDINR=X", rationale:"India imports ~85% of its crude oil. An oil price spike directly widens India's current account deficit and pressures the rupee via import bill deterioration." },
+  { id:"tw_gold",   theme:"Taiwan",       themeColor:"#7209B7", sleeve:"geo",  asset:"Gold",             instrument:"Spot/ETF",    direction:"LONG",    conviction:"HIGH",   entry:2050,  stop:1990,  target:2400,   notional:1760, ticker:"GC=F",   rationale:"Taiwan Strait escalation would be the single largest geopolitical shock since WWII. Gold would be the primary beneficiary of global risk-off — potential USD-CNY decoupling all drive demand for the only truly neutral reserve asset." },
+  { id:"tw_usdjpy", theme:"Taiwan",       themeColor:"#7209B7", sleeve:"geo",  asset:"USD/JPY",          instrument:"FX Spot",     direction:"SHORT",   conviction:"HIGH",   entry:149.5, stop:152.5, target:138,    notional:1760, ticker:"USDJPY=X", rationale:"Japan holds the world's largest stock of overseas assets (~$4 trillion). During Asian crises, Japanese institutions repatriate foreign assets creating massive JPY buying pressure. The USD/JPY short is the cleanest expression of a Taiwan risk-off trade." },
+  { id:"tw_amat",   theme:"Taiwan",       themeColor:"#7209B7", sleeve:"geo",  asset:"AMAT",             instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:185,   stop:168,   target:240,    notional:880,  ticker:"AMAT",   rationale:"Applied Materials is the dominant supplier of semiconductor deposition and etch equipment. A Taiwan conflict would accelerate domestic semiconductor capacity building globally. AMAT sells the equipment regardless of geopolitical alignment." },
+  { id:"tw_fxi",    theme:"Taiwan",       themeColor:"#7209B7", sleeve:"geo",  asset:"FXI Puts",         instrument:"Options",     direction:"LONG PUT",conviction:"TAIL",   entry:2.40,  stop:0,     target:12.00,  notional:220,  ticker:"FXI",    rationale:"Out-of-the-money FXI puts are a defined-risk tail hedge on Chinese large-cap equities. A Taiwan military action would trigger immediate Western sanctions. Options premium is the maximum loss — payoff is highly asymmetric." },
+  { id:"tw_usdkrw", theme:"Taiwan",       themeColor:"#7209B7", sleeve:"geo",  asset:"USD/KRW",          instrument:"FX Fwd",      direction:"LONG",    conviction:"MEDIUM", entry:1325,  stop:1290,  target:1450,   notional:880,  ticker:"USDKRW=X", rationale:"South Korea is the most exposed major economy to a Taiwan conflict. Korea's semiconductor exports would face immediate supply chain disruption. The KRW historically depreciates sharply during North Asian risk events." },
+  { id:"dg_eww",    theme:"Deglob",       themeColor:"#0096C7", sleeve:"geo",  asset:"EWW (Mexico)",     instrument:"ETF",         direction:"LONG",    conviction:"HIGH",   entry:58.20, stop:53.50, target:74.00,  notional:6600, ticker:"EWW",    rationale:"Mexico is the primary nearshoring beneficiary of US-China decoupling. USMCA trade rules incentivise US companies to shift manufacturing within North America. FDI into Mexican manufacturing hit record levels in 2023." },
+  { id:"dg_inda",   theme:"Deglob",       themeColor:"#0096C7", sleeve:"geo",  asset:"INDA (India)",     instrument:"ETF",         direction:"LONG",    conviction:"HIGH",   entry:47.80, stop:43.50, target:62.00,  notional:6600, ticker:"INDA",   rationale:"India is positioned to capture the highest-value manufacturing segments leaving China. India's working-age population overtakes China's by 2030 while its domestic consumption story remains intact." },
+  { id:"dg_fcx",    theme:"Deglob",       themeColor:"#0096C7", sleeve:"geo",  asset:"FCX",              instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:42.50, stop:37.80, target:58.00,  notional:3300, ticker:"FCX",    rationale:"Freeport-McMoRan is the world's largest publicly-traded copper producer. Copper is the critical mineral for EV batteries, power grids, and data centres. Supply growth is severely constrained by permitting timelines and declining ore grades." },
+  { id:"dg_alb",    theme:"Deglob",       themeColor:"#0096C7", sleeve:"geo",  asset:"ALB",              instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:128,   stop:112,   target:175,    notional:3300, ticker:"ALB",    rationale:"Albemarle is the world's largest lithium producer. The US IRA and EU Critical Raw Materials Act explicitly incentivise lithium supply from allied nations — ALB benefits directly." },
+  { id:"dg_cnh",    theme:"Deglob",       themeColor:"#0096C7", sleeve:"geo",  asset:"Short CNH",        instrument:"FX Fwd",      direction:"SHORT",   conviction:"LOW",    entry:7.24,  stop:7.08,  target:7.65,   notional:1650, ticker:"USDCNH=X", rationale:"China's FX is under structural pressure as manufacturing export competitiveness erodes and capital outflows accelerate. Property sector deleveraging and demographic headwinds point to continued CNH weakness." },
+  { id:"na_rhm",    theme:"NATO",         themeColor:"#2DC653", sleeve:"geo",  asset:"Rheinmetall",      instrument:"Equity",      direction:"LONG",    conviction:"HIGH",   entry:485,   stop:440,   target:680,    notional:7500, ticker:"RHM.DE", rationale:"Rheinmetall is the most direct expression of European rearmament. Its IFV, tank, and artillery shell production are under multi-year government-backed contracts with order books extending to 2030+. It trades at a discount to US defense primes despite superior growth." },
+  { id:"na_bae",    theme:"NATO",         themeColor:"#2DC653", sleeve:"geo",  asset:"BAE Systems",      instrument:"Equity",      direction:"LONG",    conviction:"HIGH",   entry:1285,  stop:1160,  target:1650,   notional:7500, ticker:"BA.L",   rationale:"BAE Systems is the UK's largest defence contractor. As a GBP-denominated holding, there is no currency translation risk — a structural advantage for a UK-based investor." },
+  { id:"na_noc",    theme:"NATO",         themeColor:"#2DC653", sleeve:"geo",  asset:"NOC",              instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:478,   stop:448,   target:560,    notional:3750, ticker:"NOC",    rationale:"Northrop Grumman is the sole producer of the B-21 Raider stealth bomber. With US defence budgets legislatively locked into growth, NOC has 5–7 years of highly visible earnings growth ahead." },
+  { id:"na_crwd",   theme:"NATO",         themeColor:"#2DC653", sleeve:"geo",  asset:"CRWD",             instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:312,   stop:278,   target:420,    notional:3750, ticker:"CRWD",   rationale:"Modern warfare is inseparable from cyber operations. NATO's Article 5 now explicitly covers cyber attacks, driving member states to mandate endpoint detection and response. CrowdStrike holds ~18% of the endpoint security market." },
+  { id:"na_pltr",   theme:"NATO",         themeColor:"#2DC653", sleeve:"geo",  asset:"PLTR",             instrument:"Equity",      direction:"LONG",    conviction:"LOW",    entry:22.50, stop:19.50, target:32,     notional:1875, ticker:"PLTR",   rationale:"Palantir's Gotham platform is operationally embedded in US, UK, and allied military intelligence infrastructure. As AI-augmented battlefield decision-making becomes doctrine, Palantir's early mover position becomes increasingly defensible." },
+  { id:"ai_nvda",   theme:"AI Infra",     themeColor:"#FF6B6B", sleeve:"geo",  asset:"NVDA",             instrument:"Equity",      direction:"LONG",    conviction:"HIGH",   entry:875,   stop:810,   target:1150,   notional:7930, ticker:"NVDA",   rationale:"NVIDIA holds an estimated 80–90% share of the AI training accelerator market. Every major hyperscaler, sovereign AI programme, and AI lab is supply-constrained on NVIDIA chips through at least 2026. Highest-conviction position in the portfolio." },
+  { id:"ai_botz",   theme:"AI Infra",     themeColor:"#FF6B6B", sleeve:"geo",  asset:"BOTZ ETF",         instrument:"ETF",         direction:"LONG",    conviction:"MEDIUM", entry:32.50, stop:29.50, target:44,     notional:3970, ticker:"BOTZ",   rationale:"BOTZ provides diversified exposure to robotics and AI automation companies globally. As AI moves to physical deployment, the hardware layer beyond chips becomes critical. Captures second-order beneficiaries underweight in a pure chip position." },
+  { id:"ai_tsm",    theme:"AI Infra",     themeColor:"#FF6B6B", sleeve:"geo",  asset:"TSM",              instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:155,   stop:140,   target:210,    notional:3970, ticker:"TSM",    rationale:"TSMC is the sole manufacturer capable of producing NVIDIA's most advanced chips at N3/N2 process nodes. Every AI chip is fabbed at TSMC. The company is effectively a toll road on the entire AI capex cycle." },
+  { id:"ai_anet",   theme:"AI Infra",     themeColor:"#FF6B6B", sleeve:"geo",  asset:"ANET",             instrument:"Equity",      direction:"LONG",    conviction:"LOW",    entry:285,   stop:255,   target:380,    notional:1985, ticker:"ANET",   rationale:"Arista Networks supplies the ultra-low-latency Ethernet switching fabric connecting GPU clusters within AI data centres. Low conviction because the stock already prices in significant AI-driven growth." },
+  { id:"ai_puts",   theme:"AI Infra",     themeColor:"#FF6B6B", sleeve:"geo",  asset:"AI Puts",          instrument:"Options",     direction:"LONG PUT",conviction:"TAIL",   entry:3.20,  stop:0,     target:18,     notional:995,  ticker:null,     rationale:"AI infrastructure equities are priced for near-perfection. This tail hedge protects against a valuation reset — disappointing capex guidance or AI monetisation shortfall. Put premium is the maximum loss; payoff is asymmetric." },
+  { id:"cy_crwd",   theme:"Cyber",        themeColor:"#06D6A0", sleeve:"geo",  asset:"CRWD",             instrument:"Equity",      direction:"LONG",    conviction:"HIGH",   entry:312,   stop:278,   target:450,    notional:7500, ticker:"CRWD",   rationale:"CrowdStrike's Falcon platform is the gold standard for endpoint detection and response. Cloud-native architecture, best-in-class threat intelligence, and a platform strategy driving significant cross-sell. Net revenue retention above 120% makes this a compounding machine." },
+  { id:"cy_panw",   theme:"Cyber",        themeColor:"#06D6A0", sleeve:"geo",  asset:"PANW",             instrument:"Equity",      direction:"LONG",    conviction:"HIGH",   entry:285,   stop:258,   target:390,    notional:7500, ticker:"PANW",   rationale:"Palo Alto Networks is executing the most ambitious platform consolidation strategy in enterprise security. CISOs actively replacing 10–15 point solutions with PANW's integrated SASE/XSIAM platform, creating large sticky contracts with 3–5 year terms." },
+  { id:"cy_s",      theme:"Cyber",        themeColor:"#06D6A0", sleeve:"geo",  asset:"S (SentinelOne)",  instrument:"Equity",      direction:"LONG",    conviction:"MEDIUM", entry:22.50, stop:19.50, target:35,     notional:3750, ticker:"S",      rationale:"SentinelOne is the most AI-native cybersecurity platform. The asymmetry: if SentinelOne closes the gap with CRWD, the stock re-rates dramatically from current levels." },
+  { id:"cy_cibr",   theme:"Cyber",        themeColor:"#06D6A0", sleeve:"geo",  asset:"CIBR ETF",         instrument:"ETF",         direction:"LONG",    conviction:"MEDIUM", entry:58,    stop:52.50, target:78,     notional:3750, ticker:"CIBR",   rationale:"CIBR provides broad cybersecurity sector exposure including identity security, network security, and cloud security. Ensures the theme captures secular spending growth across all cybersecurity vectors." },
+  { id:"cy_vix",    theme:"Cyber",        themeColor:"#06D6A0", sleeve:"geo",  asset:"VIX Puts",         instrument:"Options",     direction:"LONG PUT",conviction:"TAIL",   entry:1.80,  stop:0,     target:9,      notional:1875, ticker:"^VIX",   rationale:"Tail hedge on valuation risk in cybersecurity equities. Protection against a scenario where cybersecurity spending growth decelerates materially, compressing the revenue multiples the sector currently commands." },
+  { id:"re_2y",     theme:"Regime",       themeColor:"#FFD166", sleeve:"geo",  asset:"US 2Y Treasury",   instrument:"Gov Bond",    direction:"LONG",    conviction:"HIGH",   entry:99.20, stop:98.50, target:100.80, notional:3085, ticker:"^IRX",   rationale:"The 2-year Treasury is the purest flight-to-quality instrument during geopolitical confrontation events. Global capital immediately flows into short-duration US government paper." },
+  { id:"re_30y",    theme:"Regime",       themeColor:"#FFD166", sleeve:"geo",  asset:"US 30Y Treasury",  instrument:"Gov Bond",    direction:"SHORT",   conviction:"MEDIUM", entry:95.50, stop:97.20, target:90.00,  notional:1543, ticker:"^TYX",   rationale:"Regime change confrontations typically involve fiscal expansion that adds long-end supply pressure. While the 2Y rallies on safe haven demand, the 30Y cheapens as markets price higher term premium and inflation risk." },
+  { id:"re_cds",    theme:"Regime",       themeColor:"#FFD166", sleeve:"geo",  asset:"EM Sov CDS",       instrument:"CDS",         direction:"LONG",    conviction:"HIGH",   entry:185,   stop:145,   target:380,    notional:3085, ticker:null,     rationale:"US confrontation with pariah states creates contagion risk across EM sovereign credit. CDS protection on an EM sovereign basket captures spread-widening directly." },
+  { id:"re_vz",     theme:"Regime",       themeColor:"#FFD166", sleeve:"geo",  asset:"VZ Bonds",         instrument:"Distressed",  direction:"SHORT",   conviction:"LOW",    entry:32.00, stop:36.00, target:18.00,  notional:771,  ticker:null,     rationale:"Venezuelan sovereign bonds are the most liquid proxy for pariah-state credit risk accessible to Western investors. Additional sanctions would further impair recovery value expectations." },
+  { id:"re_emput",  theme:"Regime",       themeColor:"#FFD166", sleeve:"geo",  asset:"EM Bond Put",      instrument:"Options",     direction:"LONG PUT",conviction:"TAIL",   entry:1.90,  stop:0,     target:9.50,   notional:385,  ticker:"EMB",    rationale:"Tail hedge on broad EM fixed income sell-off triggered by escalating US geopolitical confrontation. The put option gives asymmetric exposure: premium is capped loss." },
+  { id:"op_curve",  theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"2s10s Steepener",  instrument:"Rate Futures", direction:"LONG",   conviction:"HIGH",   entry:-42,   stop:-65,   target:25,     notional:3500, ticker:null,     rationale:"Fed rate cut cycle beginning while long-end is pricing an inflation premium. The curve re-steepens 12–18 months after the initial inversion peak. 2s10s at -42bps is well inside the historical average of +50bps." },
+  { id:"op_lqd",    theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"LQD (IG Bonds)",   instrument:"ETF",         direction:"LONG",   conviction:"MEDIUM", entry:108.50,stop:105.20,target:115.00, notional:2500, ticker:"LQD",    rationale:"IG credit spreads above the 5-year median with positive momentum. The carry + spread compression thesis works in a soft-landing scenario: duration benefits from Fed cuts while spread compression provides additional total return." },
+  { id:"op_emlc",   theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"EMLC ETF",         instrument:"ETF",         direction:"LONG",   conviction:"MEDIUM", entry:34.20, stop:32.10, target:38.50,  notional:2250, ticker:"EMLC",   rationale:"Weakening USD plus EM central banks ahead of the hiking cycle makes EM local currency bonds attractive. Brazil, India, and Indonesia offer positive real carry." },
+  { id:"op_hyg",    theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"HYG Put",          instrument:"Options",     direction:"SHORT",  conviction:"LOW",    entry:78.50, stop:81.20, target:70.00,  notional:1750, ticker:"HYG",    rationale:"High yield spreads at the tight end of range. The default cycle lagged indicator points to deterioration in the B/CCC cohort over 12–18 months." },
+  { id:"op_tips",   theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"10Y Breakeven",    instrument:"TIPS Spread", direction:"LONG",   conviction:"MEDIUM", entry:2.18,  stop:1.95,  target:2.65,   notional:1500, ticker:"RINF",   rationale:"10-year breakevens cheap relative to the realised CPI path. Energy supply shocks plus fiscal dominance supports an inflation re-acceleration thesis." },
+  { id:"op_gold",   theme:"Opportunistic",themeColor:"#A78BFA", sleeve:"oppo", asset:"Gold (Sov Reserve)",instrument:"Spot/GLD",  direction:"LONG",   conviction:"HIGH",   entry:2050,  stop:1965,  target:2400,   notional:1000, ticker:"GLD",    rationale:"BRICS+ central bank gold accumulation (1,037 tonnes purchased in 2023) provides a demand floor insensitive to price. Negative real rates and de-dollarization serve as twin catalysts." },
+];
+
+const INSTRUMENTS = ["Equity","ETF","Futures","Spot/ETF","FX Spot","FX Fwd","Options","Gov Bond","CDS","Distressed","Rate Futures","TIPS Spread","Spot/GLD","Other"];
+const DIRECTIONS  = ["LONG","SHORT","LONG PUT","SHORT PUT","LONG STEEPENER","LONG BREAKEVEN"];
+const CONVICTIONS = ["HIGH","MEDIUM","LOW","TAIL"];
+const PALETTE     = ["#E85D04","#7209B7","#0096C7","#2DC653","#FF6B6B","#06D6A0","#FFD166","#A78BFA","#4A90D9","#F72585","#4CC9F0","#FB8500","#8338EC","#3A86FF","#FF006E","#FFBE0B"];
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+const PNL_SIGN = dir => (dir.includes("SHORT") || dir.includes("PUT")) ? -1 : 1;
+function calcPnL(pos, cur) {
+  const sign    = PNL_SIGN(pos.direction);
+  const delta   = cur - pos.entry;
+  const pct     = Math.abs(pos.entry) > 0 ? delta / Math.abs(pos.entry) : 0;
+  const pnlPct  = pct * sign;
+  const pnlGBP  = pnlPct * pos.notional;
+  const isLong  = sign === 1;
+  const stopped = pos.stop > 0 && (isLong ? cur <= pos.stop : cur >= pos.stop);
+  const targeted= isLong ? cur >= pos.target : cur <= pos.target;
+  const status  = pos.closed ? "CLOSED" : stopped ? "STOPPED" : targeted ? "TARGET" : "OPEN";
+  return { pnlPct, pnlGBP, status };
+}
+function simPrice(pos, px, days) {
+  const VOL = {"Futures":0.012,"Spot/ETF":0.008,"Equity":0.018,"ETF":0.010,"Options":0.035,
+    "FX Spot":0.006,"FX Fwd":0.005,"Gov Bond":0.003,"CDS":0.020,"Distressed":0.025,
+    "Rate Futures":0.015,"TIPS Spread":0.008,"Spot/GLD":0.008};
+  const dv = (VOL[pos.instrument]||0.012)/Math.sqrt(252);
+  for (let d=0; d<days; d++) px *= (1+(Math.random()-0.5)*2*dv);
+  return Math.max(Math.abs(pos.entry)*0.5, Math.min(Math.abs(pos.entry)*1.7, px));
+}
+const f$   = n => `${n<0?"-":""}${CCY}${Math.abs(n>=1000?Math.round(n):n).toLocaleString("en-GB",{minimumFractionDigits:n>=1000?0:2,maximumFractionDigits:n>=1000?0:2})}`;
+const fPct = n => `${n>=0?"+":""}${(n*100).toFixed(2)}%`;
+const fPx  = n => n>=1000?n.toLocaleString("en-US",{maximumFractionDigits:0}):n>=10?n.toFixed(2):n.toFixed(3);
+const fDate= d => new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+const uid  = () => `pos_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+const tid  = () => `th_${Date.now()}_${Math.random().toString(36).slice(2,5)}`;
+const tod  = () => new Date().toISOString().split("T")[0];
+const step = e => Math.abs(e)>=1000?"1":Math.abs(e)>=10?"0.01":"0.001";
+
+// ─── STYLES ───────────────────────────────────────────────────────────────────
+const S = `
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#040710;--s1:#080E1C;--s2:#0D1524;--s3:#111E2C;--bd:#192A40;--bd2:#1E3250;--tx:#B8CDE0;--tx2:#607A90;--tx3:#2B4060;--green:#2DC653;--red:#E85D04;--yellow:#FFD166;--purple:#A78BFA;--blue:#4A90D9}
+.root{background:var(--bg);min-height:100vh;font-family:'JetBrains Mono',monospace;color:var(--tx);font-size:11px}
+.hdr{display:flex;justify-content:space-between;align-items:flex-end;padding:14px 22px 12px;border-bottom:1px solid var(--bd);flex-wrap:wrap;gap:10px}
+.hdr-ey{font-size:8px;letter-spacing:4px;color:var(--tx3);margin-bottom:3px}
+.hdr-t{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:#E0EFFF;line-height:1.1}
+.hdr-r{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.stat{text-align:right}.stat-l{font-size:7px;color:var(--tx3);letter-spacing:2px;margin-bottom:2px}
+.stat-v{font-family:'Syne',sans-serif;font-size:16px;font-weight:700}
+.ticker{background:var(--s1);border-bottom:1px solid var(--bd);padding:6px 22px;display:flex;gap:16px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.ticker::-webkit-scrollbar{display:none}
+.ti{display:flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0;font-size:9px}
+.tabs{display:flex;padding:0 22px;border-bottom:1px solid var(--bd);background:var(--s1);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{background:none;border:none;border-bottom:2px solid transparent;padding:8px 13px 7px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;color:var(--tx3);transition:all .14s;margin-bottom:-1px;white-space:nowrap;flex-shrink:0}
+.tab:hover{color:var(--tx2)}.tab.on{color:#E0EFFF;border-bottom-color:#E0EFFF}
+.main{padding:13px 22px 32px}
+.ctrl{display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--s1);border:1px solid var(--bd);border-radius:3px;padding:5px 11px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;cursor:pointer;color:var(--tx2);transition:all .13s;white-space:nowrap}
+.btn:hover{border-color:var(--bd2);color:var(--tx)}
+.btn.green{border-color:rgba(45,198,83,.4);color:var(--green);background:rgba(45,198,83,.07)}
+.btn.blue{border-color:rgba(74,144,217,.4);color:var(--blue);background:rgba(74,144,217,.07)}
+.btn.red{border-color:rgba(232,93,4,.35);color:var(--red);background:rgba(232,93,4,.06)}
+.btn.yellow{border-color:rgba(255,209,102,.4);color:var(--yellow);background:rgba(255,209,102,.06)}
+.btn.purple{border-color:rgba(167,139,250,.4);color:var(--purple);background:rgba(167,139,250,.06)}
+.csep{width:1px;height:18px;background:var(--bd);flex-shrink:0}
+.ctag{font-size:8px;color:var(--tx3);letter-spacing:1px;white-space:nowrap}
+.dgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:13px}
+.dc{border:1px solid var(--bd);border-radius:4px;padding:12px;background:var(--s1);text-align:center;position:relative;overflow:hidden}
+.dc-a{position:absolute;top:0;left:0;right:0;height:2px}
+.dc-l{font-size:7px;letter-spacing:3px;color:var(--tx3);margin-bottom:6px}
+.dc-v{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;line-height:1}
+.dc-s{font-size:8px;color:var(--tx3);margin-top:4px}
+.cwrap{border:1px solid var(--bd);border-radius:4px;overflow:hidden;margin-bottom:13px;background:var(--s1)}
+.chdr{padding:8px 13px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;font-size:8px;letter-spacing:3px;color:var(--tx3)}
+.csvg{width:100%;height:108px;display:block}
+.tsgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:13px}
+.tsc{border:1px solid var(--bd);border-radius:4px;padding:10px;background:var(--s1);position:relative}
+.tsc-n{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;margin-bottom:2px}
+.tsc-desc{font-size:7px;color:var(--tx3);margin-bottom:7px;line-height:1.5}
+.tsc-r{display:flex;justify-content:space-between;font-size:8px;margin-bottom:2px;color:var(--tx3)}
+.ptbl{border:1px solid var(--bd);border-radius:4px;overflow:hidden;margin-bottom:9px}
+.pcols{grid-template-columns:1.55fr 60px 66px 70px 64px 66px 80px 74px 58px 76px 62px 84px}
+.phdr{display:grid;padding:6px 10px;background:var(--s2);border-bottom:1px solid var(--bd);font-size:7px;letter-spacing:2px;color:var(--tx3);gap:3px;align-items:center}
+.prow-wrap{border-bottom:1px solid var(--bd)}.prow-wrap:last-child{border-bottom:none}
+.prow{display:grid;padding:8px 10px;align-items:center;gap:3px;transition:background .1s}
+.prow:hover{background:rgba(25,42,64,.4)}.prow.dim{opacity:.38}.prow.hit{background:rgba(45,198,83,.03)}
+.pa{font-family:'Syne',sans-serif;font-weight:700;font-size:10px;color:#E0EFFF}
+.pm{font-size:7px;color:var(--tx3);margin-top:1px}
+.bar-t{height:2px;background:var(--bd);border-radius:1px;overflow:hidden;margin-top:3px;max-width:46px}
+.bar-f{height:100%;border-radius:1px;transition:width .3s}
+.pxinp{background:var(--s2);border:1px solid var(--bd);color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:9px;padding:3px 4px;border-radius:2px;width:68px;text-align:right}
+.pxinp:focus{outline:none;border-color:var(--yellow)}
+.sbadge{display:inline-block;padding:2px 5px;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:1px}
+.ib{background:none;border:none;cursor:pointer;padding:2px 3px;border-radius:2px;font-size:11px;transition:background .1s;line-height:1;color:var(--tx3)}
+.ib:hover{background:rgba(255,255,255,.07);color:var(--tx)}
+.prat{padding:8px 10px 9px;background:rgba(255,255,255,.012);border-top:1px dashed var(--bd)}
+.prat-lbl{font-size:7px;letter-spacing:3px;margin-bottom:3px;font-weight:600}
+.prat-txt{font-size:8px;color:var(--tx3);line-height:1.65}
+.prat-edit{background:var(--s2);border:1px solid var(--bd);color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:9px;padding:6px 8px;border-radius:3px;width:100%;resize:vertical;min-height:60px;line-height:1.6}
+.prat-edit:focus{outline:none;border-color:var(--yellow)}
+.jnl{border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+.jnl-hdr{padding:8px 13px;background:var(--s2);border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;font-size:8px;letter-spacing:3px;color:var(--tx3)}
+.je{display:flex;gap:9px;padding:7px 13px;border-bottom:1px solid var(--bd);font-size:9px;align-items:flex-start}
+.je:last-child{border-bottom:none}
+.jd{font-size:8px;color:var(--tx3);white-space:nowrap;width:78px;flex-shrink:0}
+.jm{color:var(--tx);flex:1;line-height:1.5}.jp{font-weight:700;white-space:nowrap;flex-shrink:0}
+.ov{position:fixed;inset:0;background:rgba(4,7,16,.88);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(4px);padding:16px}
+.modal{background:var(--s1);border:1px solid var(--bd2);border-radius:6px;padding:20px;width:540px;max-width:100%;max-height:90vh;overflow-y:auto}
+.modal-sm{width:400px}.modal-lg{width:640px}
+.modal-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:#E0EFFF;margin-bottom:3px}
+.modal-sub{font-size:8px;color:var(--tx3);margin-bottom:16px;line-height:1.5;letter-spacing:1px}
+.fg{display:flex;flex-direction:column;gap:4px}
+.fg label{font-size:8px;color:var(--tx3);letter-spacing:2px}
+.fg input,.fg select,.fg textarea{background:var(--s2);border:1px solid var(--bd);color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:10px;padding:6px 8px;border-radius:3px;width:100%}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--yellow)}
+.fg select option{background:var(--s2)}.fg textarea{resize:vertical;min-height:60px;font-size:9px;line-height:1.6}
+.fgrid{display:grid;gap:9px;margin-bottom:9px}
+.fgrid-2{grid-template-columns:1fr 1fr}.fgrid-3{grid-template-columns:1fr 1fr 1fr}.fgrid-4{grid-template-columns:1fr 1fr 1fr 1fr}
+.full{grid-column:1/-1}
+.sec-hdr{font-size:8px;letter-spacing:3px;color:var(--tx3);margin:14px 0 9px;border-bottom:1px solid var(--bd);padding-bottom:5px}
+.modal-btns{display:flex;gap:7px;margin-top:16px;flex-wrap:wrap}
+.mbt{flex:1;padding:9px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;border:1px solid var(--bd);background:var(--s2);color:var(--tx2);transition:all .13s;white-space:nowrap}
+.mbt.pri{background:rgba(45,198,83,.1);border-color:rgba(45,198,83,.4);color:var(--green)}
+.mbt.dan{background:rgba(232,93,4,.07);border-color:rgba(232,93,4,.3);color:var(--red)}
+.mbt.blue{background:rgba(74,144,217,.08);border-color:rgba(74,144,217,.35);color:var(--blue)}
+.divider{height:1px;background:var(--bd);margin:12px 0}
+.topup-preview{background:var(--s2);border:1px solid var(--bd);border-radius:3px;padding:10px 12px;margin-top:8px;font-size:9px;line-height:1.8}
+.topup-preview .row{display:flex;justify-content:space-between}
+.topup-preview .label{color:var(--tx3)}
+
+/* Theme management */
+.theme-card{border:1px solid var(--bd);border-radius:4px;padding:10px 12px;background:var(--s1);display:flex;align-items:center;gap:10px;cursor:default;transition:border-color .14s}
+.theme-card:hover{border-color:var(--bd2)}
+.theme-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;cursor:pointer;border:2px solid transparent;transition:border-color .14s}
+.theme-dot:hover{border-color:rgba(255,255,255,.3)}
+.colour-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px}
+.colour-swatch{width:24px;height:24px;border-radius:3px;cursor:pointer;border:2px solid transparent;transition:border-color .14s}
+.colour-swatch:hover{border-color:rgba(255,255,255,.5)}
+.colour-swatch.sel{border-color:#fff}
+
+/* Live price fetch panel */
+.fetch-status{background:var(--s2);border:1px solid var(--bd);border-radius:4px;padding:10px 13px;margin-bottom:12px;font-size:9px}
+.fetch-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--bd)}
+.fetch-row:last-child{border-bottom:none}
+.fetch-ticker{color:var(--tx3);font-size:8px;width:80px;flex-shrink:0}
+.fetch-asset{color:var(--tx);flex:1}
+.fetch-price{color:var(--green);font-weight:700;font-size:10px;text-align:right;width:70px}
+.fetch-chg{font-size:8px;text-align:right;width:55px}
+.fetch-err{color:var(--red);font-size:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:10px;height:10px;border:2px solid rgba(74,144,217,.3);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;margin-right:5px}
+
+.sim-row{display:flex;gap:7px;margin-bottom:8px}
+.sim-btn{flex:1;padding:9px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;border:1px solid var(--bd);background:var(--s2);color:var(--tx2);transition:all .13s}
+.sim-btn:hover{color:var(--tx);border-color:var(--bd2)}
+.sim-btn.go{background:rgba(45,198,83,.1);border-color:rgba(45,198,83,.4);color:var(--green)}
+.sim-btn.danger{background:rgba(232,93,4,.07);border-color:rgba(232,93,4,.3);color:var(--red)}
+.toast{position:fixed;bottom:20px;right:22px;background:var(--s2);border:1px solid var(--bd2);border-radius:4px;padding:8px 14px;font-size:9px;color:var(--tx);z-index:200;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+.ftr{padding:8px 22px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;font-size:7px;color:var(--tx3);letter-spacing:1px;background:var(--s1);flex-wrap:wrap;gap:4px}
+@keyframes fu{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.fade{animation:fu .16s ease forwards}
+
+/* ── RISK & PERF TAB ── */
+.rp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}
+.rp-grid-2{grid-template-columns:repeat(2,1fr)}
+.rp-grid-3{grid-template-columns:repeat(3,1fr)}
+.rp-grid-6{grid-template-columns:repeat(6,1fr)}
+.rp-card{border:1px solid var(--bd);border-radius:4px;padding:12px 14px;background:var(--s1);position:relative;overflow:hidden}
+.rp-card-accent{position:absolute;top:0;left:0;right:0;height:2px}
+.rp-label{font-size:7px;letter-spacing:3px;color:var(--tx3);margin-bottom:5px}
+.rp-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;line-height:1;margin-bottom:3px}
+.rp-val-sm{font-size:15px}
+.rp-sub{font-size:8px;color:var(--tx3);line-height:1.4}
+.rp-section{margin-bottom:16px}
+.rp-section-title{font-size:8px;letter-spacing:4px;color:var(--tx3);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center}
+.rp-table{border:1px solid var(--bd);border-radius:4px;overflow:hidden;margin-bottom:0}
+.rp-th{display:grid;padding:5px 11px;background:var(--s2);border-bottom:1px solid var(--bd);font-size:7px;letter-spacing:2px;color:var(--tx3);gap:4px}
+.rp-tr{display:grid;padding:7px 11px;border-bottom:1px solid var(--bd);font-size:9px;gap:4px;transition:background .1s}
+.rp-tr:last-child{border-bottom:none}
+.rp-tr:hover{background:rgba(25,42,64,.35)}
+.rp-badge{display:inline-block;padding:2px 6px;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:1px}
+.rp-bar-track{height:4px;background:var(--bd);border-radius:2px;overflow:hidden;margin-top:5px}
+.rp-bar-fill{height:100%;border-radius:2px;transition:width .4s}
+.rp-gauge{position:relative;width:100%;height:60px}
+.rp-mini-chart{width:100%;height:52px;display:block}
+.rp-sparkline{width:80px;height:24px;flex-shrink:0}
+.rp-rating{display:flex;gap:3px;margin-top:4px}
+.rp-star{font-size:10px}
+.perf-period-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px}
+.perf-period-card{border:1px solid var(--bd);border-radius:4px;padding:10px 12px;background:var(--s1);text-align:center}
+.pp-label{font-size:7px;color:var(--tx3);letter-spacing:2px;margin-bottom:6px}
+.pp-val{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;line-height:1;margin-bottom:3px}
+.pp-nav{font-size:8px;color:var(--tx3)}
+.corr-grid{display:grid;gap:3px}
+.corr-row{display:flex;gap:3px;align-items:center}
+.corr-cell{width:32px;height:28px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:700;flex-shrink:0}
+.corr-label{font-size:7px;color:var(--tx3);width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+`;
+
+// ─── COMPONENT ────────────────────────────────────────────────────────────────
+function PaperPortfolio() {
+  const [positions,   setPositions]   = useState([]);
+  const [prices,      setPrices]      = useState({});
+  const [journal,     setJournal]     = useState([]);
+  const [equity,      setEquity]      = useState([]);
+  const [themeReg,    setThemeReg]    = useState(DEFAULT_THEMES); // theme registry
+  const [view,        setView]        = useState("dashboard");
+  const [filterTheme, setFilterTheme] = useState("ALL");
+  const [showRat,     setShowRat]     = useState({});
+  const [editRat,     setEditRat]     = useState({});
+  const [ratDraft,    setRatDraft]    = useState({});
+  const [modal,       setModal]       = useState(null);
+  const [modalData,   setModalData]   = useState(null);
+  const [toast,       setToast]       = useState("");
+  const [loading,     setLoading]     = useState(true);
+  const [updDrafts,   setUpdDrafts]   = useState({});
+  // Live price fetch state
+  const [fetchState,  setFetchState]  = useState("idle"); // idle | fetching | done | error
+  const [fetchedPrices, setFetchedPrices] = useState({}); // id -> {price, change, source}
+
+  const K = { pos:"pp_pos_v4", px:"pp_px_v4", jnl:"pp_jnl_v4", eq:"pp_eq_v4", th:"pp_themes_v4" };
+
+  // ── LOAD ──────────────────────────────────────────────────────────────────
+  useEffect(()=>{
+    (async()=>{
+      try {
+        const [rp,rx,rj,re,rt] = await Promise.all([K.pos,K.px,K.jnl,K.eq,K.th].map(k=>Promise.resolve(localStorage.getItem(k)?{value:localStorage.getItem(k)}:null)));
+        const sp = rp?JSON.parse(rp.value):null;
+        if(sp?.length>0){
+          setPositions(sp);
+          if(rx) setPrices(JSON.parse(rx.value));
+          if(rj) setJournal(JSON.parse(rj.value));
+          if(re) setEquity(JSON.parse(re.value));
+          if(rt) setThemeReg(JSON.parse(rt.value));
+        } else throw 0;
+      } catch {
+        const px={};
+        SEED_POSITIONS.forEach(p=>{px[p.id]=p.entry});
+        const sm=new Date(START_DATE).getTime(), nm=Date.now();
+        const days=Math.round((nm-sm)/86400000);
+        const curve=[{date:START_DATE,nav:NAV,pnl:0}];
+        let nav=NAV;
+        for(let d=1;d<=Math.min(days,40);d++){
+          const dt=new Date(sm+d*86400000);
+          if(dt.getDay()===0||dt.getDay()===6) continue;
+          nav=Math.max(NAV*.82,Math.min(NAV*1.28,nav+(Math.random()-.47)*.009*nav));
+          curve.push({date:dt.toISOString().split("T")[0],nav,pnl:nav-NAV});
+        }
+        setPositions(SEED_POSITIONS);
+        setPrices(px);
+        setEquity(curve);
+        setJournal([{date:tod(),msg:`Portfolio initiated — ${SEED_POSITIONS.length} positions, ${DEFAULT_THEMES.length} themes. NAV: £${NAV.toLocaleString()}.`,pnl:0}]);
+      }
+      setLoading(false);
+    })();
+  },[]);
+
+  // ── PERSIST ───────────────────────────────────────────────────────────────
+  useEffect(()=>{if(!loading) Promise.resolve(localStorage.setItem(K.pos,JSON.stringify(positions)))},[positions,loading]);
+  useEffect(()=>{if(!loading) Promise.resolve(localStorage.setItem(K.px,JSON.stringify(prices)))},[prices,loading]);
+  useEffect(()=>{if(!loading) Promise.resolve(localStorage.setItem(K.jnl,JSON.stringify(journal)))},[journal,loading]);
+  useEffect(()=>{if(!loading) Promise.resolve(localStorage.setItem(K.eq,JSON.stringify(equity)))},[equity,loading]);
+  useEffect(()=>{if(!loading) Promise.resolve(localStorage.setItem(K.th,JSON.stringify(themeReg)))},[themeReg,loading]);
+
+  // ── COMPUTED ──────────────────────────────────────────────────────────────
+  const themeMap = useMemo(()=>{
+    const m={};
+    themeReg.forEach(t=>{m[t.name]={color:t.color,description:t.description||""}});
+    return m;
+  },[themeReg]);
+
+  const getColor = (pos) => themeMap[pos.theme]?.color || pos.themeColor || "#607A90";
+
+  const posWithPnL = useMemo(()=>
+    positions.map(p=>({...p,current:prices[p.id]??p.entry,...calcPnL(p,prices[p.id]??p.entry),themeColor:getColor(p)})),
+    [positions,prices,themeMap]
+  );
+  const active   = posWithPnL.filter(p=>!p.closed);
+  const totalPnL = posWithPnL.reduce((s,p)=>s+p.pnlGBP,0);
+  const curNAV   = NAV+totalPnL;
+  const daysEl   = Math.round((Date.now()-new Date(START_DATE))/86400000);
+  const winCount = posWithPnL.filter(p=>p.pnlGBP>0).length;
+
+  const themes = useMemo(()=>{
+    const m={};
+    // Start from registry to preserve order
+    themeReg.forEach(t=>{m[t.name]={name:t.name,color:t.color,description:t.description||"",pnl:0,cnt:0,act:0}});
+    posWithPnL.forEach(p=>{
+      if(!m[p.theme]) m[p.theme]={name:p.theme,color:getColor(p),description:"",pnl:0,cnt:0,act:0};
+      m[p.theme].pnl+=p.pnlGBP; m[p.theme].cnt++;
+      if(!p.closed) m[p.theme].act++;
+    });
+    return Object.values(m);
+  },[posWithPnL,themeReg,themeMap]);
+
+  const uniqThemes = [...new Set(positions.map(p=>p.theme))];
+  const filtered   = useMemo(()=> filterTheme==="ALL"?posWithPnL:posWithPnL.filter(p=>p.theme===filterTheme),[posWithPnL,filterTheme]);
+
+  // ── TOAST ────────────────────────────────────────────────────────────────
+  const showToast = useCallback(msg=>{setToast(msg);setTimeout(()=>setToast(""),2800);},[]);
+
+  // ── JOURNAL ──────────────────────────────────────────────────────────────
+  const log = useCallback((msg,pnl=0)=>{
+    setJournal(prev=>[{date:tod(),msg,pnl},...prev.slice(0,199)]);
+  },[]);
+
+  // ── PRICE UPDATE ─────────────────────────────────────────────────────────
+  const updatePrice = useCallback((id,raw)=>{
+    const val=parseFloat(raw); if(isNaN(val)||val<0) return;
+    const pos=positions.find(p=>p.id===id); if(!pos) return;
+    const old=prices[id]??pos.entry;
+    const delta=calcPnL(pos,val).pnlGBP-calcPnL(pos,old).pnlGBP;
+    setPrices(prev=>({...prev,[id]:val}));
+    const pct=Math.abs((val-old)/(Math.abs(old)||1));
+    if(pct>0.003){
+      const st=calcPnL(pos,val).status;
+      const tag=st==="STOPPED"?" ⛔ STOP HIT":st==="TARGET"?" 🎯 TARGET HIT":"";
+      log(`${pos.asset}: ${fPx(old)} → ${fPx(val)} (${((val-old)/(Math.abs(old)||1)*100).toFixed(2)}%)${tag}`,delta);
+    }
+  },[positions,prices]);
+
+  // ── BULK APPLY ────────────────────────────────────────────────────────────
+  const applyBulkUpdate = useCallback((drafts)=>{
+    const src=drafts||updDrafts;
+    const newPx={...prices}; let changed=0,totalDelta=0;
+    Object.entries(src).forEach(([id,raw])=>{
+      const val=parseFloat(raw); if(isNaN(val)||val<=0) return;
+      const pos=positions.find(p=>p.id===id); if(!pos||pos.closed) return;
+      const old=newPx[id]??pos.entry;
+      totalDelta+=calcPnL(pos,val).pnlGBP-calcPnL(pos,old).pnlGBP;
+      newPx[id]=val; changed++;
+    });
+    if(!changed){showToast("No valid prices entered");return;}
+    setPrices(newPx);
+    const newTotal=positions.reduce((s,p)=>s+(newPx[p.id]!==undefined?calcPnL(p,newPx[p.id]).pnlGBP:p.pnlGBP),0);
+    setEquity(prev=>[...prev,{date:tod(),nav:NAV+newTotal,pnl:newTotal}].slice(-80));
+    log(`BULK UPDATE: ${changed} prices refreshed. Portfolio Δ: ${totalDelta>=0?"+":""}${f$(totalDelta)}`,totalDelta);
+    setUpdDrafts({});
+    showToast(`${changed} positions updated`);
+  },[prices,updDrafts,positions]);
+
+  // ── LIVE PRICE FETCH via Claude API with web_search (multi-turn) ────────
+  const fetchLivePrices = useCallback(async()=>{
+    setFetchState("fetching");
+    setFetchedPrices({});
+
+    const toFetch = active.filter(p=>p.ticker && p.ticker!==null);
+    if(!toFetch.length){
+      setFetchState("error");
+      showToast("No tickers assigned — add via ✏ Edit on each position");
+      return;
+    }
+
+    // Deduplicate tickers → posIds mapping
+    const tickerMap={};
+    toFetch.forEach(p=>{
+      if(!tickerMap[p.ticker]) tickerMap[p.ticker]=[];
+      tickerMap[p.ticker].push(p.id);
+    });
+
+    const tickerList = Object.keys(tickerMap);
+    const tickerDescriptions = tickerList.map(t=>{
+      const pos = toFetch.find(p=>p.ticker===t);
+      return t+"="+(pos?.asset||t);
+    }).join(", ");
+
+    const userPrompt = "Search live market prices for these instruments and return ONLY a JSON object with no markdown or explanation.\n\nInstruments: "+tickerDescriptions+"\n\nNotes:\n- Tickers ending =X are FX spot rates (e.g. USDJPY=X)\n- Tickers ending =F are futures front-month (e.g. BZ=F=Brent, GC=F=Gold)\n- BA.L is London-listed in GBX pence (divide by 100 for GBP)\n- RHM.DE is Frankfurt-listed in EUR\n- ^IRX and ^TYX are US treasury yield indices\n- Do NOT fabricate prices; set null if genuinely unavailable\n\nRequired JSON format (no other text):\n{\"prices\":{\"TICKER\":{\"price\":123.45,\"change_pct\":1.23,\"currency\":\"USD\",\"source\":\"brief\"},...},\"fetched_at\":\"ISO\",\"note\":\"caveats\"}";
+
+    try {
+      let messages = [{role:"user", content:userPrompt}];
+      let finalText = null;
+      const MAX_ITER = 6;
+
+      for(let i=0; i<MAX_ITER; i++){
+        const resp = await fetch("https://corsproxy.io/?url=https://api.anthropic.com/v1/messages",{
+          method:"POST",
+          headers:{"Content-Type":"application/json","anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+          body:JSON.stringify({
+            model:"claude-sonnet-4-20250514",
+            max_tokens:2000,
+            tools:[{type:"web_search_20250305",name:"web_search"}],
+            messages
+          })
+        });
+
+        if(!resp.ok){
+          const txt = await resp.text().catch(()=>"");
+          throw new Error("API "+resp.status+": "+txt.slice(0,200));
+        }
+
+        const data = await resp.json();
+        const {content, stop_reason} = data;
+        messages = [...messages, {role:"assistant", content}];
+
+        if(stop_reason==="end_turn"){
+          const tb = content.find(b=>b.type==="text");
+          if(tb){finalText=tb.text; break;}
+          throw new Error("No text in final response");
+        }
+
+        if(stop_reason==="tool_use"){
+          const toolUseBlocks = content.filter(b=>b.type==="tool_use");
+          if(!toolUseBlocks.length) break;
+          const toolResults = toolUseBlocks.map(tu=>({
+            type:"tool_result",
+            tool_use_id: tu.id,
+            content: "Search results provided by tool."
+          }));
+          messages = [...messages, {role:"user", content:toolResults}];
+          continue;
+        }
+
+        // Fallback: grab any text available
+        const tb = content.find(b=>b.type==="text");
+        if(tb){finalText=tb.text; break;}
+        break;
+      }
+
+      if(!finalText) throw new Error("No price data returned after search");
+
+      // Robustly parse JSON from response
+      let parsed;
+      try {
+        const clean = finalText.replace(/```json\s*/gi,"").replace(/```\s*/g,"").trim();
+        const s=clean.indexOf("{"), e=clean.lastIndexOf("}");
+        if(s===-1||e===-1) throw new Error("No JSON object found in response");
+        parsed = JSON.parse(clean.slice(s,e+1));
+      } catch(pe){
+        throw new Error("Parse failed: "+pe.message+" | Raw: "+finalText.slice(0,300));
+      }
+
+      if(!parsed.prices || typeof parsed.prices!=="object")
+        throw new Error("Invalid format: missing prices object");
+
+      // Map to position IDs
+      const fetchResult={};
+      const newDrafts={};
+      Object.entries(parsed.prices).forEach(([ticker,pdata])=>{
+        if(!pdata || pdata.price===null || pdata.price===undefined) return;
+        const price = parseFloat(pdata.price);
+        if(isNaN(price)||price<=0) return;
+        (tickerMap[ticker]||[]).forEach(id=>{
+          fetchResult[id]={price, change:parseFloat(pdata.change_pct)||0, currency:pdata.currency||"USD", source:pdata.source||"", ticker};
+          newDrafts[id]=String(price);
+        });
+      });
+
+      setFetchedPrices(fetchResult);
+      setUpdDrafts(prev=>({...prev,...newDrafts}));
+      setFetchState("done");
+
+      const cnt=Object.keys(fetchResult).length;
+      const miss=toFetch.length-cnt;
+      showToast(cnt+" live prices fetched"+(miss>0?" ("+miss+" not found)":"")+" — review & Apply");
+      log("LIVE PRICES FETCHED: "+cnt+"/"+toFetch.length+" positions · "+tickerList.length+" tickers"+(parsed.note?" | "+parsed.note:""), 0);
+
+    } catch(err){
+      console.error("fetchLivePrices:",err);
+      setFetchState("error");
+      showToast("Fetch failed: "+err.message.slice(0,80));
+      log("LIVE PRICE FETCH FAILED: "+err.message.slice(0,120), 0);
+    }
+  },[active,showToast,log]);
+
+  // ── SIMULATE ─────────────────────────────────────────────────────────────
+  const simulate = useCallback(sc=>{
+    const np={...prices}; let delta=0;
+    const labels={"d1":"1-day","w":"5-day","m":"21-day","bull":"bull scenario","bear":"bear scenario"};
+    active.forEach(pos=>{
+      const cur=np[pos.id]??pos.entry; let nv=cur;
+      if(sc==="d1") nv=simPrice(pos,cur,1);
+      else if(sc==="w") nv=simPrice(pos,cur,5);
+      else if(sc==="m") nv=simPrice(pos,cur,21);
+      else if(sc==="bull"){const s=PNL_SIGN(pos.direction);nv=Math.max(Math.abs(pos.entry)*.5,Math.min(Math.abs(pos.entry)*1.7,cur*(1+(Math.random()*.045+.01)*s)));}
+      else if(sc==="bear"){const s=PNL_SIGN(pos.direction);nv=Math.max(Math.abs(pos.entry)*.5,Math.min(Math.abs(pos.entry)*1.7,cur*(1-(Math.random()*.05+.01)*s)));}
+      delta+=calcPnL(pos,nv).pnlGBP-calcPnL(pos,cur).pnlGBP;
+      np[pos.id]=parseFloat(nv.toFixed(Math.abs(pos.entry)<10?3:Math.abs(pos.entry)<100?2:0));
+    });
+    setPrices(np);
+    const newT=positions.reduce((s,p)=>s+(np[p.id]!==undefined?calcPnL(p,np[p.id]).pnlGBP:p.pnlGBP),0);
+    setEquity(prev=>[...prev,{date:tod(),nav:NAV+newT,pnl:newT}].slice(-80));
+    log(`Simulation: ${labels[sc]}. Δ: ${delta>=0?"+":""}${f$(delta)}`,delta);
+    showToast(`Simulated ${labels[sc]}`); setModal(null);
+  },[prices,active,positions]);
+
+  // ── POSITION CRUD ────────────────────────────────────────────────────────
+  const doAdd = useCallback(form=>{
+    const color = themeMap[form.theme.trim()]?.color||"#607A90";
+    const p={id:uid(),asset:form.asset.trim(),theme:form.theme.trim(),themeColor:color,sleeve:form.sleeve,
+      instrument:form.instrument,direction:form.direction,conviction:form.conviction,
+      entry:parseFloat(form.entry),stop:parseFloat(form.stop)||0,target:parseFloat(form.target),
+      notional:parseFloat(form.notional),rationale:form.rationale.trim(),
+      ticker:form.ticker?.trim()||null,openDate:tod(),closed:false};
+    setPositions(prev=>[...prev,p]);
+    setPrices(prev=>({...prev,[p.id]:p.entry}));
+    log(`OPENED: ${p.asset} (${p.direction}) · ${CCY}${Math.round(p.notional).toLocaleString()} · ${p.theme} · ${p.conviction}`,0);
+    showToast(`Opened: ${p.asset}`); setModal(null);
+  },[themeMap]);
+
+  const doEdit = useCallback((id,form)=>{
+    const old=positions.find(p=>p.id===id);
+    const newConv=form.conviction;
+    let newNotional=parseFloat(form.notional);
+    if(newConv!==old.conviction&&form.autoScale==="yes")
+      newNotional=Math.round(old.notional*(CONV_MULT[newConv]||1)/(CONV_MULT[old.conviction]||1));
+    const entryChanged=parseFloat(form.entry)!==old.entry;
+    const color=themeMap[form.theme?.trim()]?.color||old.themeColor||"#607A90";
+    setPositions(prev=>prev.map(p=>p.id!==id?p:{...p,
+      entry:parseFloat(form.entry),stop:parseFloat(form.stop)||0,target:parseFloat(form.target),
+      notional:newNotional,conviction:newConv,direction:form.direction,
+      theme:form.theme?.trim()||p.theme,themeColor:color,
+      rationale:form.rationale.trim(),ticker:form.ticker?.trim()||p.ticker||null}));
+    if(entryChanged) setPrices(prev=>({...prev,[id]:parseFloat(form.entry)}));
+    const msgs=[];
+    if(entryChanged) msgs.push(`entry ${fPx(old.entry)}→${fPx(parseFloat(form.entry))}`);
+    if(parseFloat(form.stop)!==old.stop) msgs.push(`stop ${fPx(parseFloat(form.stop)||0)}`);
+    if(parseFloat(form.target)!==old.target) msgs.push(`target ${fPx(parseFloat(form.target))}`);
+    if(newConv!==old.conviction) msgs.push(`conviction ${old.conviction}→${newConv}`);
+    log(`EDITED: ${old.asset} — ${msgs.length?msgs.join(", "):"updated"}`);
+    showToast(`${old.asset} updated`); setModal(null);
+  },[positions,themeMap]);
+
+  const doClose = useCallback((id,closePx)=>{
+    const pos=positions.find(p=>p.id===id);
+    const px=closePx||prices[id]||pos.entry;
+    const realised=calcPnL(pos,px).pnlGBP;
+    setPositions(prev=>prev.map(p=>p.id!==id?p:{...p,closed:true,closePrice:px,closeDate:tod()}));
+    setPrices(prev=>({...prev,[id]:px}));
+    setEquity(prev=>[...prev,{date:tod(),nav:curNAV,pnl:totalPnL}].slice(-80));
+    log(`CLOSED: ${pos.asset} @ ${fPx(px)} · Realised: ${realised>=0?"+":""}${f$(realised)}`,realised);
+    showToast(`Closed: ${pos.asset}`); setModal(null);
+  },[positions,prices,curNAV,totalPnL]);
+
+  const doTopUp = useCallback((id,form)=>{
+    const pos=positions.find(p=>p.id===id);
+    const addAmt=parseFloat(form.amount);
+    const addPx=parseFloat(form.price)||prices[id]||pos.entry;
+    if(isNaN(addAmt)) return;
+    const isReduce=form.action==="reduce";
+    const newNotional=isReduce?Math.max(0,pos.notional-Math.abs(addAmt)):pos.notional+addAmt;
+    const newEntry=!isReduce&&addAmt>0?(pos.entry*pos.notional+addPx*addAmt)/(pos.notional+addAmt):pos.entry;
+    setPositions(prev=>prev.map(p=>p.id!==id?p:{...p,notional:newNotional,entry:isReduce?p.entry:parseFloat(newEntry.toFixed(4))}));
+    if(!isReduce) setPrices(prev=>({...prev,[id]:addPx}));
+    log(`${isReduce?"REDUCED":"TOPPED UP"}: ${pos.asset} ${isReduce?"−":"+"}${CCY}${Math.abs(addAmt).toLocaleString()}${!isReduce?` @ ${fPx(addPx)} (new avg entry: ${fPx(newEntry)})`:""}. Total: ${CCY}${Math.round(newNotional).toLocaleString()}`);
+    showToast(`${isReduce?"Reduced":"Topped up"}: ${pos.asset}`); setModal(null);
+  },[positions,prices]);
+
+  const doDelete = useCallback(id=>{
+    const pos=positions.find(p=>p.id===id);
+    setPositions(prev=>prev.filter(p=>p.id!==id));
+    setPrices(prev=>{const n={...prev};delete n[id];return n;});
+    log(`DELETED: ${pos?.asset} removed from portfolio`);
+    showToast("Position deleted"); setModal(null);
+  },[positions]);
+
+  // ── RATIONALE INLINE ─────────────────────────────────────────────────────
+  const saveRationale = useCallback(id=>{
+    const txt=ratDraft[id]; if(txt===undefined) return;
+    setPositions(prev=>prev.map(p=>p.id!==id?p:{...p,rationale:txt}));
+    setEditRat(prev=>({...prev,[id]:false}));
+    log(`RATIONALE UPDATED: ${positions.find(p=>p.id===id)?.asset}`);
+    showToast("Rationale saved");
+  },[ratDraft,positions]);
+
+  // ── THEME MANAGEMENT ─────────────────────────────────────────────────────
+  const doAddTheme = useCallback(form=>{
+    const exists=themeReg.find(t=>t.name.toLowerCase()===form.name.trim().toLowerCase());
+    if(exists){showToast("Theme already exists");return;}
+    setThemeReg(prev=>[...prev,{name:form.name.trim(),color:form.color,description:form.description.trim()}]);
+    log(`THEME ADDED: ${form.name.trim()}`);
+    showToast(`Theme added: ${form.name.trim()}`); setModal(null);
+  },[themeReg]);
+
+  const doEditTheme = useCallback((oldName,form)=>{
+    const newName=form.name.trim();
+    setThemeReg(prev=>prev.map(t=>t.name!==oldName?t:{...t,name:newName,color:form.color,description:form.description.trim()}));
+    // Rename in positions
+    if(newName!==oldName)
+      setPositions(prev=>prev.map(p=>p.theme===oldName?{...p,theme:newName,themeColor:form.color}:p));
+    log(`THEME UPDATED: ${oldName}${newName!==oldName?` → ${newName}`:""}`);
+    showToast("Theme updated"); setModal(null);
+  },[]);
+
+  const doDeleteTheme = useCallback((name,reassignTo)=>{
+    const posCount=positions.filter(p=>p.theme===name&&!p.closed).length;
+    if(posCount>0&&!reassignTo){showToast("Reassign positions before deleting");return;}
+    if(posCount>0&&reassignTo){
+      const newColor=themeReg.find(t=>t.name===reassignTo)?.color||"#607A90";
+      setPositions(prev=>prev.map(p=>p.theme===name?{...p,theme:reassignTo,themeColor:newColor}:p));
+    }
+    setThemeReg(prev=>prev.filter(t=>t.name!==name));
+    log(`THEME DELETED: ${name}${reassignTo?` (positions moved to ${reassignTo})`:" (no active positions)"}`);
+    showToast(`Theme deleted: ${name}`); setModal(null);
+  },[positions,themeReg]);
+
+  // ── RISK & PERFORMANCE ANALYTICS ─────────────────────────────────────────
+  const riskMetrics = useMemo(()=>{
+    if(!equity || equity.length < 2) return null;
+
+    const curve = [...equity, {date:tod(), nav:curNAV, pnl:totalPnL}];
+    const navs = curve.map(e=>e.nav);
+    const n = navs.length;
+    const today = new Date();
+
+    // ── Daily returns series ──
+    const dailyRets = [];
+    for(let i=1;i<n;i++){
+      dailyRets.push((navs[i]-navs[i-1])/navs[i-1]);
+    }
+    const dr = dailyRets;
+
+    // ── Helper stats ──
+    const mean = arr => arr.length ? arr.reduce((s,v)=>s+v,0)/arr.length : 0;
+    const std  = arr => {
+      if(arr.length<2) return 0;
+      const m=mean(arr); const v=arr.reduce((s,x)=>s+(x-m)**2,0)/(arr.length-1);
+      return Math.sqrt(v);
+    };
+    const downRets = dr.filter(r=>r<0);
+
+    // ── Annualisation ──
+    const TRADING_DAYS = 252;
+    const annRet  = dr.length>0 ? mean(dr)*TRADING_DAYS : 0;
+    const annVol  = std(dr)*Math.sqrt(TRADING_DAYS);
+    const downVol = std(downRets.length>1?downRets:[0])*Math.sqrt(TRADING_DAYS);
+
+    // ── Sharpe & Sortino (risk-free = 4.5% annualised) ──
+    const RFR = 0.045;
+    const sharpe  = annVol > 0 ? (annRet - RFR) / annVol : 0;
+    const sortino = downVol > 0 ? (annRet - RFR) / downVol : 0;
+
+    // ── Calmar ratio ──
+    const peak = navs.reduce((mx,v)=>Math.max(mx,v), navs[0]);
+    const trough = navs.slice(navs.indexOf(peak)).reduce((mn,v)=>Math.min(mn,v), peak);
+    const maxDD = peak > 0 ? (trough - peak) / peak : 0;
+    const calmar = maxDD < 0 ? (annRet / Math.abs(maxDD)) : 0;
+
+    // ── Drawdown series (for chart) ──
+    let runPeak = navs[0];
+    const ddSeries = navs.map(v=>{
+      runPeak = Math.max(runPeak, v);
+      return runPeak > 0 ? ((v - runPeak)/runPeak)*100 : 0;
+    });
+    const currentDD = ddSeries[ddSeries.length-1];
+
+    // ── Value at Risk (95% & 99% historical) ──
+    const sortedRets = [...dr].sort((a,b)=>a-b);
+    const var95Idx  = Math.floor(sortedRets.length * 0.05);
+    const var99Idx  = Math.floor(sortedRets.length * 0.01);
+    const var95Daily = sortedRets[var95Idx] || 0;
+    const var99Daily = sortedRets[var99Idx] || 0;
+    const var95GBP  = var95Daily * curNAV;
+    const var99GBP  = var99Daily * curNAV;
+    // Parametric VaR (normal distribution)
+    const zScore95 = 1.645, zScore99 = 2.326;
+    const dailyVol = std(dr);
+    const pVaR95GBP = -(mean(dr) - zScore95*dailyVol)*curNAV;
+    const pVaR99GBP = -(mean(dr) - zScore99*dailyVol)*curNAV;
+
+    // ── Expected Shortfall / CVaR (beyond VaR) ──
+    const tail95 = sortedRets.slice(0, var95Idx+1);
+    const cVaR95GBP = tail95.length ? -(mean(tail95)*curNAV) : 0;
+
+    // ── Profit at Risk (PaR) — 95th pctile of gains ──
+    const sortedRetsDesc = [...dr].sort((a,b)=>b-a);
+    const par95Daily = sortedRetsDesc[Math.floor(sortedRetsDesc.length*0.05)] || 0;
+    const par95GBP   = par95Daily * curNAV;
+
+    // ── Win/Loss metrics ──
+    const wins = dr.filter(r=>r>0);
+    const losses = dr.filter(r=>r<0);
+    const winRate = dr.length ? wins.length/dr.length : 0;
+    const avgWin  = wins.length ? mean(wins) : 0;
+    const avgLoss = losses.length ? mean(losses) : 0;
+    const profitFactor = avgLoss!==0 ? Math.abs(avgWin*wins.length/(avgLoss*losses.length)) : 0;
+
+    // ── Best / worst days ──
+    const bestDay  = dr.length ? Math.max(...dr) : 0;
+    const worstDay = dr.length ? Math.min(...dr) : 0;
+
+    // ── Rolling 5-day and 21-day returns ──
+    const roll5  = n>=5  ? (navs[n-1]-navs[Math.max(0,n-5 )]) /navs[Math.max(0,n-5 )] : null;
+    const roll21 = n>=21 ? (navs[n-1]-navs[Math.max(0,n-21)]) /navs[Math.max(0,n-21)] : null;
+
+    // ── Period performance using equity curve snapshots ──
+    const getNavAtDaysAgo = (daysAgo) => {
+      const targetDate = new Date(today); targetDate.setDate(targetDate.getDate()-daysAgo);
+      const targetStr = targetDate.toISOString().split("T")[0];
+      // Find closest entry on or before target date
+      const candidates = curve.filter(e=>e.date<=targetStr);
+      return candidates.length ? candidates[candidates.length-1].nav : null;
+    };
+    const navStart = navs[0]; // inception
+    const nav1d    = n>=2 ? navs[n-2] : navs[0];
+    const nav1w    = getNavAtDaysAgo(7) || navs[0];
+    const nav1m    = getNavAtDaysAgo(30) || navs[0];
+    const nav1y    = getNavAtDaysAgo(365) || navs[0];
+    const navYTD   = (() => {
+      const jan1 = `${today.getFullYear()}-01-01`;
+      const ytd = curve.filter(e=>e.date<=jan1);
+      return ytd.length ? ytd[ytd.length-1].nav : navs[0];
+    })();
+
+    const ret1d   = (curNAV - nav1d)  / nav1d;
+    const ret1w   = (curNAV - nav1w)  / nav1w;
+    const ret1m   = (curNAV - nav1m)  / nav1m;
+    const ret1y   = (curNAV - nav1y)  / nav1y;
+    const retYTD  = (curNAV - navYTD) / navYTD;
+    const retInc  = (curNAV - navStart) / navStart;
+
+    // ── Position concentration ──
+    const totalNotional = posWithPnL.filter(p=>!p.closed).reduce((s,p)=>s+p.notional,0);
+    const herfindahl = totalNotional>0
+      ? posWithPnL.filter(p=>!p.closed).reduce((s,p)=>s+(p.notional/totalNotional)**2,0)
+      : 0;
+    const hhi = herfindahl; // 0=perfectly diversified, 1=single position
+    const effectiveN = hhi>0 ? 1/hhi : 0; // effective number of positions
+
+    // ── Theme concentration ──
+    const themeWeights = {};
+    posWithPnL.filter(p=>!p.closed).forEach(p=>{
+      themeWeights[p.theme] = (themeWeights[p.theme]||0) + p.notional;
+    });
+    const themeConcentration = Object.entries(themeWeights)
+      .map(([name,not])=>({name, weight:totalNotional>0?not/totalNotional:0, notional:not}))
+      .sort((a,b)=>b.weight-a.weight);
+
+    // ── Direction split ──
+    const longNot  = posWithPnL.filter(p=>!p.closed&&PNL_SIGN(p.direction)===1).reduce((s,p)=>s+p.notional,0);
+    const shortNot = posWithPnL.filter(p=>!p.closed&&PNL_SIGN(p.direction)===-1).reduce((s,p)=>s+p.notional,0);
+    const grossExp = longNot + shortNot;
+    const netExp   = longNot - shortNot;
+    const leverageRatio = totalNotional > 0 ? curNAV > 0 ? grossExp/curNAV : 0 : 0;
+
+    // ── Conviction-weighted P&L attribution ──
+    const convAttrib = {};
+    CONVICTIONS.forEach(c=>{
+      const cPos = posWithPnL.filter(p=>p.conviction===c);
+      convAttrib[c] = {count:cPos.length, pnl:cPos.reduce((s,p)=>s+p.pnlGBP,0),
+        notional:cPos.reduce((s,p)=>s+p.notional,0)};
+    });
+
+    // ── Per-position risk contribution (% of total notional) ──
+    const posRiskContrib = posWithPnL
+      .filter(p=>!p.closed)
+      .map(p=>({
+        id:p.id, asset:p.asset, theme:p.theme,
+        notional:p.notional,
+        weight: totalNotional>0 ? p.notional/totalNotional : 0,
+        pnlGBP: p.pnlGBP,
+        riskContrib: totalNotional>0 ? (p.notional/totalNotional)*100 : 0,
+        stopRisk: p.stop>0 ? Math.abs(p.entry-p.stop)/Math.abs(p.entry||1)*p.notional : null,
+        themeColor: p.themeColor,
+      }))
+      .sort((a,b)=>b.notional-a.notional)
+      .slice(0,15);
+
+    // ── Correlation matrix (simplified — use % P&L moves across equity snapshots) ──
+    // For cross-position correlation, we use the daily P&L sign as a proxy
+    // Full time-series correlation requires per-position daily P&L history which we don't have
+    // We compute theme-level correlation using notional weights and direction
+    const themeRets = {};
+    posWithPnL.forEach(p=>{
+      if(!themeRets[p.theme]) themeRets[p.theme]=[];
+      themeRets[p.theme].push(p.pnlPct * (PNL_SIGN(p.direction)));
+    });
+
+    // ── Skewness & Kurtosis ──
+    const skewness = (() => {
+      if(dr.length<3) return 0;
+      const m=mean(dr),s=std(dr);
+      if(s===0) return 0;
+      return dr.reduce((sum,r)=>sum+((r-m)/s)**3,0)/dr.length;
+    })();
+    const kurtosis = (() => {
+      if(dr.length<4) return 0;
+      const m=mean(dr),s=std(dr);
+      if(s===0) return 0;
+      return dr.reduce((sum,r)=>sum+((r-m)/s)**4,0)/dr.length - 3; // excess kurtosis
+    })();
+
+    // ── Ulcer Index (RMS of drawdowns — more sensitive than max DD) ──
+    const ulcerIndex = Math.sqrt(ddSeries.reduce((s,d)=>s+d*d,0)/ddSeries.length);
+
+    // ── Pain Ratio ──
+    const painRatio = ulcerIndex > 0 ? (annRet*100)/ulcerIndex : 0;
+
+    // ── Tail ratio (avg positive tail / avg negative tail) ──
+    const top10 = dr.slice().sort((a,b)=>b-a).slice(0,Math.max(1,Math.floor(dr.length*0.1)));
+    const bot10 = dr.slice().sort((a,b)=>a-b).slice(0,Math.max(1,Math.floor(dr.length*0.1)));
+    const tailRatio = Math.abs(mean(bot10))>0 ? mean(top10)/Math.abs(mean(bot10)) : 0;
+
+    // ── Consecutive wins/losses ──
+    let maxConsecWins=0,maxConsecLoss=0,curWin=0,curLoss=0;
+    dr.forEach(r=>{
+      if(r>0){curWin++;curLoss=0;maxConsecWins=Math.max(maxConsecWins,curWin);}
+      else if(r<0){curLoss++;curWin=0;maxConsecLoss=Math.max(maxConsecLoss,curLoss);}
+      else{curWin=0;curLoss=0;}
+    });
+
+    // ── Manager skill score (0-100 composite) ──
+    const skillScore = Math.min(100,Math.max(0,
+      (sharpe > 0 ? Math.min(30, sharpe*15) : 0) +       // up to 30 for Sharpe
+      (winRate > 0.5 ? (winRate-0.5)*60 : 0) +            // up to 30 for win rate
+      (profitFactor > 1 ? Math.min(20,(profitFactor-1)*10) : 0) + // up to 20 for PF
+      (sortino > sharpe ? 5 : 0) +                         // 5 bonus if sortino > sharpe (downside managed)
+      (tailRatio > 1 ? 5 : 0)                              // 5 bonus for positive tail ratio
+    ));
+
+    return {
+      // Returns
+      ret1d, ret1w, ret1m, ret1y, retYTD, retInc,
+      nav1d, nav1w, nav1m, nav1y, navYTD, navStart,
+      // Risk
+      annRet, annVol, dailyVol,
+      sharpe, sortino, calmar,
+      maxDD, currentDD, ddSeries,
+      // VaR
+      var95Daily, var99Daily, var95GBP, var99GBP,
+      pVaR95GBP, pVaR99GBP, cVaR95GBP, par95GBP,
+      // Win stats
+      winRate, avgWin, avgLoss, profitFactor,
+      bestDay, worstDay, maxConsecWins, maxConsecLoss,
+      // Distribution
+      skewness, kurtosis, tailRatio, ulcerIndex, painRatio,
+      // Concentration
+      hhi, effectiveN, themeConcentration,
+      longNot, shortNot, grossExp, netExp, leverageRatio,
+      totalNotional,
+      // Attribution
+      convAttrib, posRiskContrib,
+      // Misc
+      skillScore, dataPoints: dr.length,
+    };
+  },[equity, curNAV, totalPnL, posWithPnL]);
+
+    // ── SNAPSHOT ─────────────────────────────────────────────────────────────
+  const snapshot = useCallback(()=>{
+    setEquity(prev=>{
+      const last=prev[prev.length-1];
+      if(last?.date===tod()&&Math.abs(last.nav-curNAV)<1) return prev;
+      return [...prev,{date:tod(),nav:curNAV,pnl:totalPnL}].slice(-80);
+    });
+    showToast("NAV snapshot saved");
+  },[curNAV,totalPnL]);
+
+  // ── EQUITY SVG ────────────────────────────────────────────────────────────
+  const eSVG = useMemo(()=>{
+    if(equity.length<2) return null;
+    const navs=[...equity.map(e=>e.nav),curNAV];
+    const mn=Math.min(...navs)*.997, mx=Math.max(...navs)*1.003, rng=mx-mn||1;
+    const W=800,H=100,P=7;
+    const pts=[...equity,{nav:curNAV}].map((e,i,a)=>{
+      const x=P+(i/(a.length-1))*(W-P*2);
+      const y=H-P-((e.nav-mn)/rng)*(H-P*2);
+      return `${x},${y}`;
+    });
+    const c=curNAV>=NAV?"#2DC653":"#E85D04";
+    return{pathD:`M ${pts.join(" L ")}`,areaD:`M ${pts[0]} L ${pts.join(" L ")} L ${pts[pts.length-1].split(",")[0]},${H} L ${pts[0].split(",")[0]},${H} Z`,c,W,H};
+  },[equity,curNAV]);
+
+  if(loading) return <div style={{background:"#040710",minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",color:"#2B4060",fontSize:11,fontFamily:"monospace"}}>LOADING PORTFOLIO…</div>;
+
+  // ─── POSITION ROW ─────────────────────────────────────────────────────────
+  const PosRow = ({pos})=>{
+    const isShort=PNL_SIGN(pos.direction)===-1;
+    const pc=pos.pnlGBP>=0?"var(--green)":"var(--red)";
+    const thC=getColor(pos);
+    const prog=pos.stop>0?Math.min(1,Math.abs((pos.current-pos.entry)/(pos.stop-pos.entry))):0;
+    const expanded=showRat[pos.id], editing=editRat[pos.id];
+    const sc={OPEN:"var(--tx2)",STOPPED:"var(--red)",TARGET:"var(--green)",CLOSED:"var(--tx3)"};
+    const chgPct=((pos.current-pos.entry)/(Math.abs(pos.entry)||1))*100;
+    return(
+      <div className="prow-wrap">
+        <div className={`prow pcols ${pos.closed||pos.status==="STOPPED"?"dim":""} ${pos.status==="TARGET"?"hit":""}`}>
+          <div>
+            <div className="pa">{pos.asset}</div>
+            <div className="pm" style={{color:thC}}>{pos.theme} · {pos.instrument}</div>
+            <div className="bar-t"><div className="bar-f" style={{width:`${prog*100}%`,background:prog>.75?"var(--red)":prog>.5?"var(--yellow)":thC}}/></div>
+          </div>
+          <div>
+            <div style={{fontSize:8,fontWeight:700,color:isShort?"var(--red)":"var(--green)"}}>{pos.conviction==="TAIL"?"TAIL":isShort?"SHORT":"LONG"}</div>
+            <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{pos.conviction}</div>
+          </div>
+          <div style={{textAlign:"right",color:"var(--tx2)",fontSize:9}}>{fPx(pos.entry)}</div>
+          <div style={{textAlign:"right",fontWeight:700,color:pc,fontSize:9}}>{fPx(pos.current)}</div>
+          <div style={{textAlign:"right",color:"var(--red)",fontSize:9}}>{pos.stop>0?fPx(pos.stop):"—"}</div>
+          <div style={{textAlign:"right",color:"var(--green)",fontSize:9}}>{fPx(pos.target)}</div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontWeight:700,color:pc,fontSize:9}}>{pos.pnlGBP>=0?"+":""}{f$(pos.pnlGBP)}</div>
+            <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{(pos.pnlPct*100).toFixed(1)}%</div>
+          </div>
+          <div style={{textAlign:"right",color:"var(--tx3)",fontSize:8}}>{f$(pos.notional)}</div>
+          <div style={{textAlign:"right",fontSize:8,color:chgPct>=0?"var(--green)":"var(--red)",fontWeight:600}}>{chgPct>=0?"+":""}{chgPct.toFixed(2)}%</div>
+          <div>
+            <input className="pxinp" type="number" step={step(pos.entry)}
+              defaultValue={fPx(pos.current)} key={`${pos.id}-${pos.current}`}
+              onBlur={e=>!pos.closed&&updatePrice(pos.id,e.target.value)}
+              onKeyDown={e=>e.key==="Enter"&&!pos.closed&&updatePrice(pos.id,e.target.value)}
+              disabled={pos.closed}/>
+          </div>
+          <div style={{textAlign:"center"}}>
+            <span className="sbadge" style={{background:pos.status==="OPEN"?"rgba(96,122,144,.1)":pos.status==="STOPPED"?"rgba(232,93,4,.1)":pos.status==="TARGET"?"rgba(45,198,83,.1)":"rgba(43,64,96,.1)",color:sc[pos.status]||"var(--tx3)",border:`1px solid ${sc[pos.status]||"var(--tx3)"}25`}}>{pos.status}</span>
+          </div>
+          <div style={{display:"flex",gap:2,justifyContent:"flex-end",flexWrap:"wrap"}}>
+            <button className="ib" title="Rationale" onClick={()=>setShowRat(p=>({...p,[pos.id]:!p[pos.id]}))} style={{color:expanded?thC:"var(--tx3)"}}>ℹ</button>
+            <button className="ib" title="Edit" onClick={()=>{setModalData(pos);setModal("edit");}}>✏</button>
+            <button className="ib" title="Top up / Reduce" onClick={()=>{setModalData(pos);setModal("topup");}}>⚖</button>
+            {!pos.closed&&<button className="ib" title="Close" onClick={()=>{setModalData(pos);setModal("close");}} style={{color:"var(--red)"}}>✕</button>}
+          </div>
+        </div>
+        {expanded&&(
+          <div className="prat">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+              <div className="prat-lbl" style={{color:thC}}>WHY THIS POSITION</div>
+              <button className="ib" style={{fontSize:9,color:"var(--tx3)"}} onClick={()=>{
+                if(editing){saveRationale(pos.id);}
+                else{setRatDraft(p=>({...p,[pos.id]:pos.rationale||""}));setEditRat(p=>({...p,[pos.id]:true}));}
+              }}>{editing?"✓ SAVE":"✏ EDIT"}</button>
+            </div>
+            {editing
+              ?<textarea className="prat-edit" value={ratDraft[pos.id]??pos.rationale} onChange={e=>setRatDraft(p=>({...p,[pos.id]:e.target.value}))} rows={4}/>
+              :<div className="prat-txt">{pos.rationale||<span style={{color:"var(--tx3)"}}>No rationale. Click ✏ EDIT to add one.</span>}</div>
+            }
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ─── TABLE HEADER ─────────────────────────────────────────────────────────
+  const TblHdr=()=>(
+    <div className="phdr pcols" style={{fontSize:7,letterSpacing:2,color:"var(--tx3)"}}>
+      <span>ASSET / THEME</span><span>DIR</span>
+      <span style={{textAlign:"right"}}>ENTRY</span><span style={{textAlign:"right"}}>CURRENT</span>
+      <span style={{textAlign:"right"}}>STOP</span><span style={{textAlign:"right"}}>TARGET</span>
+      <span style={{textAlign:"right"}}>P&L</span><span style={{textAlign:"right"}}>NOTIONAL</span>
+      <span style={{textAlign:"right"}}>CHG%</span><span style={{textAlign:"right"}}>UPDATE PX</span>
+      <span style={{textAlign:"center"}}>STATUS</span><span style={{textAlign:"right"}}>ACTIONS</span>
+    </div>
+  );
+
+  // ─── EDIT MODAL ───────────────────────────────────────────────────────────
+  const EditModal=({pos})=>{
+    const [f,setF]=useState({entry:String(pos.entry),stop:String(pos.stop||""),target:String(pos.target),direction:pos.direction,conviction:pos.conviction,notional:String(pos.notional),rationale:pos.rationale||"",theme:pos.theme,ticker:pos.ticker||"",autoScale:"yes"});
+    const set=(k,v)=>setF(p=>({...p,[k]:v}));
+    const convChanged=f.conviction!==pos.conviction;
+    const scaledNot=convChanged&&f.autoScale==="yes"?Math.round(pos.notional*(CONV_MULT[f.conviction]||1)/(CONV_MULT[pos.conviction]||1)):parseFloat(f.notional)||0;
+    const allThemeNames=[...new Set([...themeReg.map(t=>t.name),...uniqThemes])];
+    return(
+      <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+        <div className="modal">
+          <div className="modal-title">Edit · {pos.asset}</div>
+          <div className="modal-sub">ADJUST PRICING, CONVICTION, THEME, TICKER, OR RATIONALE</div>
+          <div className="sec-hdr">PRICING & DIRECTION</div>
+          <div className="fgrid fgrid-4">
+            <div className="fg"><label>ENTRY</label><input type="number" step={step(pos.entry)} value={f.entry} onChange={e=>set("entry",e.target.value)}/></div>
+            <div className="fg"><label>STOP</label><input type="number" step={step(pos.entry)} value={f.stop} onChange={e=>set("stop",e.target.value)} placeholder="0 = none"/></div>
+            <div className="fg"><label>TARGET</label><input type="number" step={step(pos.entry)} value={f.target} onChange={e=>set("target",e.target.value)}/></div>
+            <div className="fg"><label>DIRECTION</label><select value={f.direction} onChange={e=>set("direction",e.target.value)}>{DIRECTIONS.map(d=><option key={d}>{d}</option>)}</select></div>
+          </div>
+          <div className="sec-hdr">CONVICTION & SIZING</div>
+          <div className="fgrid fgrid-2">
+            <div className="fg"><label>CONVICTION</label><select value={f.conviction} onChange={e=>set("conviction",e.target.value)}>{CONVICTIONS.map(c=><option key={c}>{c}</option>)}</select></div>
+            <div className="fg"><label>NOTIONAL ({CCY})</label><input type="number" value={convChanged&&f.autoScale==="yes"?scaledNot:f.notional} onChange={e=>{set("notional",e.target.value);set("autoScale","no");}}/></div>
+          </div>
+          {convChanged&&(
+            <div style={{background:"rgba(167,139,250,.08)",border:"1px solid rgba(167,139,250,.25)",borderRadius:3,padding:"9px 11px",marginBottom:9,fontSize:9,lineHeight:1.7}}>
+              <div style={{color:"var(--purple)",fontWeight:700,letterSpacing:2,marginBottom:5}}>CONVICTION: {pos.conviction} → {f.conviction} ({CONV_MULT[pos.conviction]}× → {CONV_MULT[f.conviction]}×)</div>
+              <div style={{display:"flex",gap:7}}>
+                {["yes","no"].map(v=>(
+                  <button key={v} onClick={()=>set("autoScale",v)} style={{flex:1,padding:"5px 0",border:`1px solid ${f.autoScale===v?"rgba(167,139,250,.5)":"var(--bd)"}`,borderRadius:3,background:f.autoScale===v?"rgba(167,139,250,.1)":"var(--s2)",color:f.autoScale===v?"var(--purple)":"var(--tx3)",cursor:"pointer",fontFamily:"'JetBrains Mono',monospace",fontSize:8,letterSpacing:2}}>
+                    {v==="yes"?`AUTO-SCALE → ${CCY}${scaledNot.toLocaleString()}`:"KEEP CURRENT"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="sec-hdr">THEME & TICKER</div>
+          <div className="fgrid fgrid-2">
+            <div className="fg"><label>THEME</label>
+              <select value={f.theme} onChange={e=>set("theme",e.target.value)}>
+                {allThemeNames.map(n=><option key={n}>{n}</option>)}
+              </select>
+            </div>
+            <div className="fg"><label>TICKER SYMBOL (for live prices)</label><input value={f.ticker} onChange={e=>set("ticker",e.target.value)} placeholder="e.g. NVDA, BZ=F, USDJPY=X"/></div>
+          </div>
+          <div className="sec-hdr">RATIONALE</div>
+          <div className="fgrid"><div className="fg"><textarea rows={3} value={f.rationale} onChange={e=>set("rationale",e.target.value)}/></div></div>
+          <div className="modal-btns">
+            <button className="mbt pri" onClick={()=>{if(!f.entry||!f.target){showToast("Entry and target required");return;}doEdit(pos.id,f);}}>SAVE CHANGES</button>
+            <button className="mbt dan" onClick={()=>doDelete(pos.id)}>DELETE</button>
+            <button className="mbt" onClick={()=>setModal(null)}>CANCEL</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── CLOSE MODAL ──────────────────────────────────────────────────────────
+  const CloseModal=({pos})=>{
+    const [px,setPx]=useState(String(fPx(prices[pos.id]??pos.entry)));
+    const realised=calcPnL(pos,parseFloat(px)||pos.entry).pnlGBP;
+    return(
+      <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+        <div className="modal modal-sm">
+          <div className="modal-title">Close Position</div>
+          <div className="modal-sub">REALISE P&L AND ARCHIVE</div>
+          <div style={{background:"rgba(232,93,4,.06)",border:"1px solid rgba(232,93,4,.2)",borderRadius:3,padding:"10px 12px",marginBottom:12,fontSize:9,lineHeight:1.8}}>
+            <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:11,color:"#E0EFFF",marginBottom:4}}>{pos.asset}</div>
+            <div style={{color:"var(--tx3)"}}>{pos.direction} · {CCY}{Math.round(pos.notional).toLocaleString()} · Entry: {fPx(pos.entry)}</div>
+          </div>
+          <div className="fg" style={{marginBottom:12}}><label>CLOSE PRICE</label><input type="number" step={step(pos.entry)} value={px} onChange={e=>setPx(e.target.value)}/></div>
+          <div style={{background:"var(--s2)",border:"1px solid var(--bd)",borderRadius:3,padding:"10px 12px",marginBottom:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <span style={{fontSize:8,color:"var(--tx3)",letterSpacing:2}}>REALISED P&L</span>
+            <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:18,color:realised>=0?"var(--green)":"var(--red)"}}>{realised>=0?"+":""}{f$(realised)}</span>
+          </div>
+          <div className="modal-btns">
+            <button className="mbt dan" onClick={()=>doClose(pos.id,parseFloat(px)||undefined)}>CLOSE POSITION</button>
+            <button className="mbt" onClick={()=>setModal(null)}>CANCEL</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── TOP-UP MODAL ─────────────────────────────────────────────────────────
+  const TopUpModal=({pos})=>{
+    const [f,setF]=useState({action:"topup",amount:"",price:String(fPx(prices[pos.id]??pos.entry))});
+    const set=(k,v)=>setF(p=>({...p,[k]:v}));
+    const addAmt=parseFloat(f.amount)||0,addPx=parseFloat(f.price)||pos.entry;
+    const newNot=f.action==="reduce"?Math.max(0,pos.notional-Math.abs(addAmt)):pos.notional+addAmt;
+    const newEnt=f.action==="topup"&&addAmt>0?(pos.entry*pos.notional+addPx*addAmt)/(pos.notional+addAmt):pos.entry;
+    const pct=newNot>0&&pos.notional>0?(newNot/pos.notional-1)*100:0;
+    return(
+      <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+        <div className="modal modal-sm">
+          <div className="modal-title">Top Up / Reduce · {pos.asset}</div>
+          <div className="modal-sub">ADD OR REMOVE NOTIONAL</div>
+          <div style={{display:"flex",gap:7,marginBottom:12}}>
+            {[["topup","⬆ TOP UP","var(--green)"],["reduce","⬇ REDUCE","var(--red)"]].map(([v,l,c])=>(
+              <button key={v} onClick={()=>set("action",v)} style={{flex:1,padding:"8px 0",border:`1px solid ${f.action===v?(v==="topup"?"rgba(45,198,83,.5)":"rgba(232,93,4,.5)"):"var(--bd)"}`,borderRadius:3,background:f.action===v?(v==="topup"?"rgba(45,198,83,.1)":"rgba(232,93,4,.07)"):"var(--s2)",color:f.action===v?c:"var(--tx3)",cursor:"pointer",fontFamily:"'JetBrains Mono',monospace",fontSize:9,letterSpacing:2}}>{l}</button>
+            ))}
+          </div>
+          <div className="fgrid fgrid-2" style={{marginBottom:8}}>
+            <div className="fg"><label>{f.action==="topup"?"ADD (£)":"REDUCE (£)"}</label><input type="number" min="0" value={f.amount} onChange={e=>set("amount",e.target.value)}/></div>
+            {f.action==="topup"&&<div className="fg"><label>PRICE FOR NEW UNITS</label><input type="number" step={step(pos.entry)} value={f.price} onChange={e=>set("price",e.target.value)}/></div>}
+          </div>
+          {addAmt>0&&(
+            <div className="topup-preview">
+              <div className="row"><span className="label">Current notional</span><span>{CCY}{Math.round(pos.notional).toLocaleString()}</span></div>
+              <div className="row"><span className="label">{f.action==="topup"?"+Addition":"−Reduction"}</span><span>{CCY}{Math.round(addAmt).toLocaleString()}</span></div>
+              <div className="row" style={{borderTop:"1px solid var(--bd)",marginTop:5,paddingTop:5}}><span className="label">New notional</span><span style={{fontWeight:700,color:f.action==="topup"?"var(--green)":"var(--red)"}}>{CCY}{Math.round(newNot).toLocaleString()} ({pct>=0?"+":""}{pct.toFixed(1)}%)</span></div>
+              {f.action==="topup"&&<div className="row"><span className="label">New avg entry</span><span style={{color:"var(--yellow)"}}>{fPx(newEnt)}</span></div>}
+            </div>
+          )}
+          <div className="modal-btns">
+            <button className="mbt pri" onClick={()=>{if(!f.amount||parseFloat(f.amount)<=0){showToast("Enter an amount");return;}doTopUp(pos.id,f);}}>CONFIRM</button>
+            <button className="mbt" onClick={()=>setModal(null)}>CANCEL</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── ADD MODAL ────────────────────────────────────────────────────────────
+  const AddModal=()=>{
+    const [f,setF]=useState({asset:"",theme:themeReg[0]?.name||"",sleeve:"geo",instrument:"Equity",direction:"LONG",conviction:"MEDIUM",entry:"",stop:"",target:"",notional:"",rationale:"",ticker:""});
+    const set=(k,v)=>setF(p=>({...p,[k]:v}));
+    return(
+      <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+        <div className="modal">
+          <div className="modal-title">Open New Position</div>
+          <div className="modal-sub">ALL FIELDS PERSIST IN STORAGE</div>
+          <div className="fgrid fgrid-2">
+            <div className="fg"><label>ASSET / TICKER NAME</label><input value={f.asset} onChange={e=>set("asset",e.target.value)} placeholder="e.g. NVDA, Gold, USD/JPY"/></div>
+            <div className="fg"><label>THEME</label><select value={f.theme} onChange={e=>set("theme",e.target.value)}>{themeReg.map(t=><option key={t.name}>{t.name}</option>)}<option value="__new__">+ New Theme…</option></select></div>
+            <div className="fg"><label>INSTRUMENT</label><select value={f.instrument} onChange={e=>set("instrument",e.target.value)}>{INSTRUMENTS.map(i=><option key={i}>{i}</option>)}</select></div>
+            <div className="fg"><label>SLEEVE</label><select value={f.sleeve} onChange={e=>set("sleeve",e.target.value)}><option value="geo">Geopolitical</option><option value="oppo">Opportunistic</option><option value="cash">Cash / Buffer</option></select></div>
+            <div className="fg"><label>DIRECTION</label><select value={f.direction} onChange={e=>set("direction",e.target.value)}>{DIRECTIONS.map(d=><option key={d}>{d}</option>)}</select></div>
+            <div className="fg"><label>CONVICTION</label><select value={f.conviction} onChange={e=>set("conviction",e.target.value)}>{CONVICTIONS.map(c=><option key={c}>{c}</option>)}</select></div>
+          </div>
+          <div className="fgrid fgrid-4">
+            <div className="fg"><label>ENTRY</label><input type="number" value={f.entry} onChange={e=>set("entry",e.target.value)}/></div>
+            <div className="fg"><label>STOP</label><input type="number" value={f.stop} onChange={e=>set("stop",e.target.value)} placeholder="0"/></div>
+            <div className="fg"><label>TARGET</label><input type="number" value={f.target} onChange={e=>set("target",e.target.value)}/></div>
+            <div className="fg"><label>NOTIONAL ({CCY})</label><input type="number" value={f.notional} onChange={e=>set("notional",e.target.value)}/></div>
+          </div>
+          <div className="fgrid fgrid-2" style={{marginBottom:9}}>
+            <div className="fg"><label>TICKER FOR LIVE PRICES</label><input value={f.ticker} onChange={e=>set("ticker",e.target.value)} placeholder="e.g. NVDA, BZ=F, USDJPY=X"/></div>
+          </div>
+          <div className="fgrid"><div className="fg"><label>TRADE RATIONALE</label><textarea rows={3} value={f.rationale} onChange={e=>set("rationale",e.target.value)} placeholder="Why this instrument? Mechanism? Conviction justification?"/></div></div>
+          <div className="modal-btns">
+            <button className="mbt pri" onClick={()=>{
+              if(f.theme==="__new__"){setModal("addTheme");return;}
+              if(!f.asset||!f.entry||!f.target||!f.notional){showToast("Fill in asset, entry, target and notional");return;}
+              doAdd(f);
+            }}>OPEN POSITION</button>
+            <button className="mbt" onClick={()=>setModal(null)}>CANCEL</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── THEME ADD/EDIT MODAL ─────────────────────────────────────────────────
+  const ThemeModal=({editData})=>{
+    const [f,setF]=useState({name:editData?.name||"",color:editData?.color||PALETTE[themeReg.length%PALETTE.length],description:editData?.description||""});
+    const set=(k,v)=>setF(p=>({...p,[k]:v}));
+    // For delete: reassignment target
+    const [reassign,setReassign]=useState(themeReg.filter(t=>t.name!==editData?.name)[0]?.name||"");
+    const posCount=editData?positions.filter(p=>p.theme===editData.name&&!p.closed).length:0;
+    return(
+      <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+        <div className="modal modal-sm">
+          <div className="modal-title">{editData?"Edit Theme":"New Theme"}</div>
+          <div className="modal-sub">{editData?"UPDATE NAME, COLOUR, OR DESCRIPTION":"CREATE A NEW INVESTMENT THEME BUCKET"}</div>
+          <div className="fgrid" style={{marginBottom:9}}>
+            <div className="fg"><label>THEME NAME</label><input value={f.name} onChange={e=>set("name",e.target.value)} placeholder="e.g. Emerging Markets, Energy Transition"/></div>
+          </div>
+          <div className="fgrid" style={{marginBottom:9}}>
+            <div className="fg"><label>THEME COLOUR</label>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginTop:4}}>
+                <div style={{width:32,height:32,borderRadius:4,background:f.color,border:"2px solid rgba(255,255,255,.2)",flexShrink:0}}/>
+                <input value={f.color} onChange={e=>set("color",e.target.value)} style={{fontFamily:"monospace",letterSpacing:2}}/>
+              </div>
+              <div className="colour-grid">
+                {PALETTE.map(c=><div key={c} className={`colour-swatch${f.color===c?" sel":""}`} style={{background:c}} onClick={()=>set("color",c)}/>)}
+              </div>
+            </div>
+          </div>
+          <div className="fgrid" style={{marginBottom:9}}>
+            <div className="fg"><label>DESCRIPTION (OPTIONAL)</label><textarea rows={2} value={f.description} onChange={e=>set("description",e.target.value)} placeholder="What macro thesis does this theme represent?"/></div>
+          </div>
+          {editData&&posCount>0&&(
+            <div style={{background:"rgba(232,93,4,.06)",border:"1px solid rgba(232,93,4,.2)",borderRadius:3,padding:"9px 11px",marginBottom:9,fontSize:9,lineHeight:1.7}}>
+              <div style={{color:"var(--red)",fontWeight:700,letterSpacing:2,marginBottom:5}}>⚠ {posCount} ACTIVE POSITION{posCount>1?"S":""} IN THIS THEME</div>
+              <div style={{color:"var(--tx3)",marginBottom:6}}>To delete this theme, reassign positions to:</div>
+              <select value={reassign} onChange={e=>setReassign(e.target.value)} style={{background:"var(--s2)",border:"1px solid var(--bd)",color:"var(--tx)",fontFamily:"'JetBrains Mono',monospace",fontSize:9,padding:"5px 8px",borderRadius:3,width:"100%"}}>
+                {themeReg.filter(t=>t.name!==editData.name).map(t=><option key={t.name}>{t.name}</option>)}
+              </select>
+            </div>
+          )}
+          <div className="modal-btns">
+            <button className="mbt pri" onClick={()=>{
+              if(!f.name.trim()){showToast("Theme name required");return;}
+              editData?doEditTheme(editData.name,f):doAddTheme(f);
+            }}>{editData?"SAVE CHANGES":"CREATE THEME"}</button>
+            {editData&&(
+              <button className="mbt dan" onClick={()=>{
+                if(posCount>0&&!reassign){showToast("Select reassignment target");return;}
+                doDeleteTheme(editData.name,posCount>0?reassign:null);
+              }}>DELETE THEME</button>
+            )}
+            <button className="mbt" onClick={()=>setModal(null)}>CANCEL</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ─── SIM MODAL ────────────────────────────────────────────────────────────
+  const SimModal=()=>(
+    <div className="ov" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+      <div className="modal modal-sm">
+        <div className="modal-title">Market Simulation</div>
+        <div className="modal-sub">APPLY A PRICE SCENARIO TO ALL {active.length} ACTIVE POSITIONS</div>
+        <div className="sim-row">
+          <button className="sim-btn go" onClick={()=>simulate("d1")}>1-DAY RANDOM</button>
+          <button className="sim-btn go" onClick={()=>simulate("w")}>5-DAY MOVE</button>
+          <button className="sim-btn go" onClick={()=>simulate("m")}>21-DAY MOVE</button>
+        </div>
+        <div className="sim-row">
+          <button className="sim-btn" style={{color:"var(--green)",borderColor:"rgba(45,198,83,.3)"}} onClick={()=>simulate("bull")}>🐂 BULL</button>
+          <button className="sim-btn" style={{color:"var(--red)",borderColor:"rgba(232,93,4,.3)"}} onClick={()=>simulate("bear")}>🐻 BEAR</button>
+        </div>
+        <div className="divider"/>
+        <div className="sim-row">
+          <button className="sim-btn danger" onClick={async()=>{
+            const px={};SEED_POSITIONS.forEach(p=>{px[p.id]=p.entry});
+            positions.forEach(p=>{if(!SEED_POSITIONS.find(s=>s.id===p.id))px[p.id]=p.entry});
+            setPrices(px);setEquity([{date:tod(),nav:NAV,pnl:0}]);
+            log("Portfolio reset to entry prices",0);showToast("Reset to entry");setModal(null);
+          }}>↺ RESET ALL TO ENTRY</button>
+          <button className="sim-btn" onClick={()=>setModal(null)}>CANCEL</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // ─── RENDER ───────────────────────────────────────────────────────────────
+  return (
+    <>
+      <style>{S}</style>
+      <div className="root">
+
+        {/* HEADER */}
+        <div className="hdr">
+          <div>
+            <div className="hdr-ey">£50,000 GBP · Geopolitical Macro · Paper Portfolio · Day {daysEl}</div>
+            <div className="hdr-t">Live P&L Tracker<br/><span style={{fontSize:12,fontWeight:600,color:"var(--tx2)"}}>{active.length} active · {positions.filter(p=>p.closed).length} closed · {themeReg.length} themes</span></div>
+          </div>
+          <div className="hdr-r">
+            {[
+              {l:"CURRENT NAV",v:f$(curNAV),c:curNAV>=NAV?"var(--green)":"var(--red)"},
+              {l:"TOTAL P&L",v:`${totalPnL>=0?"+":""}${f$(totalPnL)}`,c:totalPnL>=0?"var(--green)":"var(--red)"},
+              {l:"RETURN",v:`${totalPnL>=0?"+":""}${(totalPnL/NAV*100).toFixed(2)}%`,c:totalPnL>=0?"var(--green)":"var(--red)"},
+            ].map(s=>(
+              <div key={s.l} className="stat">
+                <div className="stat-l">{s.l}</div>
+                <div className="stat-v" style={{color:s.c}}>{s.v}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* TICKER */}
+        <div className="ticker">
+          <span style={{fontSize:7,letterSpacing:3,color:"var(--tx3)",flexShrink:0}}>LIVE ·</span>
+          {active.slice(0,20).map(p=>{
+            const chg=(p.current-p.entry)/(Math.abs(p.entry)||1);
+            const c=p.pnlGBP>=0?"var(--green)":"var(--red)";
+            return <div key={p.id} className="ti"><span style={{color:"var(--tx3)"}}>{p.asset}</span><span style={{color:c,fontWeight:600}}>{fPx(p.current)}</span><span style={{color:c}}>{fPct(chg)}</span></div>;
+          })}
+        </div>
+
+        {/* TABS */}
+        <div className="tabs">
+          {[["dashboard","Dashboard"],["positions","Positions"],["update","⟳ Update"],["risk","📊 Risk & Perf"],["themes_tab","By Theme"],["theme_mgmt","⚙ Themes"],["journal","Journal"]].map(([v,l])=>(
+            <button key={v} className={`tab ${view===v?"on":""}`} onClick={()=>setView(v)}>{l}</button>
+          ))}
+        </div>
+
+        <div className="main">
+
+          {/* ─── DASHBOARD ─── */}
+          {view==="dashboard"&&(
+            <div className="fade">
+              <div className="ctrl">
+                <button className="btn green" onClick={()=>setModal("add")}>+ ADD POSITION</button>
+                <button className="btn blue" onClick={()=>setModal("sim")}>⚡ SIMULATE</button>
+                <button className="btn" onClick={snapshot}>📸 SNAPSHOT</button>
+                <div className="csep"/>
+                <span className="ctag" style={{color:"var(--green)"}}>{active.filter(p=>p.status==="OPEN").length} OPEN</span>
+                <span className="ctag" style={{color:"var(--red)",marginLeft:4}}>{active.filter(p=>p.status==="STOPPED").length} STOPPED</span>
+                <span className="ctag" style={{color:"var(--yellow)",marginLeft:4}}>{active.filter(p=>p.status==="TARGET").length} TARGET</span>
+              </div>
+              <div className="dgrid">
+                {[
+                  {l:"CURRENT NAV",v:f$(curNAV),s:`Started ${f$(NAV)}`,c:"var(--blue)",a:"#4A90D9"},
+                  {l:"TOTAL P&L",v:`${totalPnL>=0?"+":""}${f$(totalPnL)}`,s:`${(totalPnL/NAV*100).toFixed(2)}% return`,c:totalPnL>=0?"var(--green)":"var(--red)",a:totalPnL>=0?"#2DC653":"#E85D04"},
+                  {l:"WIN RATE",v:`${posWithPnL.length?Math.round(winCount/posWithPnL.length*100):0}%`,s:`${winCount}/${posWithPnL.length} in profit`,c:"var(--yellow)",a:"#FFD166"},
+                  {l:"DAY",v:daysEl,s:`Since ${fDate(START_DATE)}`,c:"var(--purple)",a:"var(--purple)"},
+                  {l:"BEST THEME",v:themes.sort((a,b)=>b.pnl-a.pnl)[0]?.name||"—",s:f$(themes.sort((a,b)=>b.pnl-a.pnl)[0]?.pnl||0),c:themes.sort((a,b)=>b.pnl-a.pnl)[0]?.color||"var(--tx)",a:themes.sort((a,b)=>b.pnl-a.pnl)[0]?.color||"var(--bd)"},
+                ].map(m=>(
+                  <div key={m.l} className="dc"><div className="dc-a" style={{background:m.a}}/>
+                    <div className="dc-l">{m.l}</div>
+                    <div className="dc-v" style={{color:m.c,fontSize:typeof m.v==="string"&&m.v.length>9?13:18}}>{m.v}</div>
+                    <div className="dc-s">{m.s}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="cwrap">
+                <div className="chdr"><span>EQUITY CURVE</span>
+                  <span style={{color:totalPnL>=0?"var(--green)":"var(--red)",fontWeight:700}}>{totalPnL>=0?"+":""}{f$(totalPnL)} · {(totalPnL/NAV*100).toFixed(2)}%</span>
+                </div>
+                {eSVG?(
+                  <svg className="csvg" viewBox={`0 0 ${eSVG.W} ${eSVG.H}`} preserveAspectRatio="none">
+                    <defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={eSVG.c} stopOpacity=".2"/><stop offset="100%" stopColor={eSVG.c} stopOpacity="0"/>
+                    </linearGradient></defs>
+                    <path d={eSVG.areaD} fill="url(#eg)"/><path d={eSVG.pathD} fill="none" stroke={eSVG.c} strokeWidth="1.5"/>
+                    <line x1={7} y1={eSVG.H/2} x2={eSVG.W-7} y2={eSVG.H/2} stroke="rgba(25,42,64,.7)" strokeWidth="1" strokeDasharray="3,4"/>
+                  </svg>
+                ):(
+                  <div style={{height:108,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,color:"var(--tx3)"}}>Use ⟳ Update → Fetch Live Prices, or ⚡ Simulate to build the equity curve</div>
+                )}
+              </div>
+              <div style={{fontSize:8,letterSpacing:4,color:"var(--tx3)",marginBottom:8}}>THEME P&L BREAKDOWN</div>
+              <div className="tsgrid">
+                {themes.filter(t=>t.cnt>0).map(t=>{
+                  const mx=Math.max(...themes.map(x=>Math.abs(x.pnl)));
+                  return(
+                    <div key={t.name} className="tsc" style={{borderColor:t.pnl>0?`${t.color}28`:"var(--bd)"}}>
+                      <div className="tsc-n" style={{color:t.color}}>{t.name}</div>
+                      {t.description&&<div className="tsc-desc">{t.description.substring(0,60)}{t.description.length>60?"…":""}</div>}
+                      <div className="tsc-r"><span>P&L</span><span style={{color:t.pnl>=0?"var(--green)":"var(--red)",fontWeight:700}}>{t.pnl>=0?"+":""}{f$(t.pnl)}</span></div>
+                      <div className="tsc-r"><span>Positions</span><span>{t.act}/{t.cnt}</span></div>
+                      <div style={{height:2,background:"var(--bd)",borderRadius:1,overflow:"hidden",marginTop:6}}>
+                        <div style={{width:`${mx>0?Math.abs(t.pnl)/mx*100:0}%`,height:"100%",background:t.pnl>=0?t.color:"var(--red)",borderRadius:1}}/>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ─── POSITIONS ─── */}
+          {view==="positions"&&(
+            <div className="fade">
+              <div className="ctrl">
+                <button className="btn green" onClick={()=>setModal("add")}>+ ADD POSITION</button>
+                <button className="btn blue" onClick={()=>setModal("sim")}>⚡ SIMULATE</button>
+                <div className="csep"/>
+                <span className="ctag">FILTER:</span>
+                {["ALL",...uniqThemes].map(t=>(
+                  <button key={t} className={`btn ${filterTheme===t?"yellow":""}`} onClick={()=>setFilterTheme(t)}>{t}</button>
+                ))}
+              </div>
+              <div className="ptbl"><TblHdr/>{filtered.map(p=><PosRow key={p.id} pos={p}/>)}</div>
+              <div style={{display:"flex",justifyContent:"space-between",padding:"8px 10px",background:"var(--s2)",border:"1px solid var(--bd)",borderRadius:4}}>
+                <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:10,color:"#E0EFFF"}}>{filtered.length} positions</span>
+                <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:15,color:filtered.reduce((s,p)=>s+p.pnlGBP,0)>=0?"var(--green)":"var(--red)"}}>{filtered.reduce((s,p)=>s+p.pnlGBP,0)>=0?"+":""}{f$(filtered.reduce((s,p)=>s+p.pnlGBP,0))}</span>
+              </div>
+            </div>
+          )}
+
+          {/* ─── UPDATE ─── */}
+          {view==="update"&&(
+            <div className="fade">
+              <div style={{marginBottom:12}}>
+                <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:13,color:"#E0EFFF",marginBottom:4}}>Portfolio Update</div>
+                <div style={{fontSize:9,color:"var(--tx3)",lineHeight:1.6}}>Fetch live market prices automatically via web search, or enter prices manually. Click APPLY UPDATE to refresh all P&L and snapshot the equity curve.</div>
+              </div>
+
+              {/* Live fetch panel */}
+              <div style={{background:"var(--s2)",border:"1px solid var(--bd)",borderRadius:4,padding:"12px 14px",marginBottom:14}}>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:fetchState==="idle"?0:10,flexWrap:"wrap",gap:8}}>
+                  <div>
+                    <div style={{fontSize:10,fontWeight:700,color:"#E0EFFF",marginBottom:2}}>🌐 Live Market Prices</div>
+                    <div style={{fontSize:8,color:"var(--tx3)"}}>
+                      {active.filter(p=>p.ticker).length} of {active.length} active positions have ticker symbols assigned
+                    </div>
+                  </div>
+                  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+                    <button className="btn blue" onClick={fetchLivePrices} disabled={fetchState==="fetching"} style={{opacity:fetchState==="fetching"?.6:1}}>
+                      {fetchState==="fetching"?<><span className="spinner"/>FETCHING…</>:"⟳ FETCH LIVE PRICES"}
+                    </button>
+                    {fetchState==="done"&&<button className="btn green" onClick={()=>applyBulkUpdate(updDrafts)}>✓ APPLY ALL FETCHED</button>}
+                  </div>
+                </div>
+
+                {fetchState==="fetching"&&(
+                  <div style={{fontSize:9,color:"var(--tx3)",padding:"8px 0",textAlign:"center"}}>
+                    <span className="spinner"/>Searching live market prices for {active.filter(p=>p.ticker).length} positions…
+                  </div>
+                )}
+
+                {fetchState==="done"&&Object.keys(fetchedPrices).length>0&&(
+                  <div>
+                    <div style={{fontSize:8,letterSpacing:3,color:"var(--tx3)",marginBottom:8}}>FETCHED PRICES — REVIEW BEFORE APPLYING</div>
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:5}}>
+                      {Object.entries(fetchedPrices).map(([id,fd])=>{
+                        const pos=posWithPnL.find(p=>p.id===id); if(!pos) return null;
+                        const previewPnL=calcPnL(pos,fd.price).pnlGBP;
+                        const previewChg=((fd.price-pos.entry)/(Math.abs(pos.entry)||1))*100;
+                        const deltaFromCurrent=fd.price-pos.current;
+                        return(
+                          <div key={id} style={{background:"rgba(74,144,217,.06)",border:"1px solid rgba(74,144,217,.25)",borderRadius:3,padding:"8px 10px"}}>
+                            <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
+                              <div>
+                                <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:9,color:"#E0EFFF"}}>{pos.asset}</div>
+                                <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{fd.ticker} · {fd.currency}</div>
+                              </div>
+                              <div style={{textAlign:"right"}}>
+                                <div style={{fontWeight:700,fontSize:11,color:"var(--blue)"}}>{fPx(fd.price)}</div>
+                                <div style={{fontSize:7,color:fd.change>=0?"var(--green)":"var(--red)",marginTop:1}}>{fd.change>=0?"+":""}{fd.change?.toFixed(2)}% today</div>
+                              </div>
+                            </div>
+                            <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"var(--tx3)"}}>
+                              <span>P&L preview: <span style={{color:previewPnL>=0?"var(--green)":"var(--red)",fontWeight:700}}>{previewPnL>=0?"+":""}{f$(previewPnL)}</span></span>
+                              <span style={{color:deltaFromCurrent>=0?"var(--green)":"var(--red)"}}>{deltaFromCurrent>=0?"↑":"↓"}{Math.abs(deltaFromCurrent/Math.abs(pos.current||1)*100).toFixed(2)}% vs stored</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {fetchState==="error"&&(
+                  <div style={{fontSize:9,color:"var(--red)",padding:"6px 0"}}>⚠ Price fetch failed. Check network connection and try again, or enter prices manually below.</div>
+                )}
+              </div>
+
+              <div style={{display:"flex",gap:7,marginBottom:12,flexWrap:"wrap"}}>
+                <button className="btn green" onClick={()=>applyBulkUpdate()}>✓ APPLY UPDATE</button>
+                <button className="btn" onClick={()=>setUpdDrafts({})}>✕ CLEAR ALL</button>
+                <button className="btn" onClick={()=>{
+                  const drafts={};
+                  active.forEach(p=>{drafts[p.id]=String(fPx(prices[p.id]??p.entry));});
+                  setUpdDrafts(drafts); showToast("Current prices pre-filled");
+                }}>PREFILL CURRENT</button>
+                <button className="btn" onClick={snapshot}>📸 SNAPSHOT NAV</button>
+              </div>
+
+              {/* Manual update cards by theme */}
+              {themes.map(theme=>{
+                const tp=active.filter(p=>p.theme===theme.name);
+                if(!tp.length) return null;
+                return(
+                  <div key={theme.name} style={{marginBottom:16}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:7}}>
+                      <div style={{width:3,height:16,background:theme.color,borderRadius:2}}/>
+                      <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:10,color:theme.color}}>{theme.name}</span>
+                      <span style={{fontSize:8,color:"var(--tx3)"}}>{tp.length} positions</span>
+                      <span style={{fontSize:8,color:theme.pnl>=0?"var(--green)":"var(--red)",marginLeft:"auto",fontWeight:700}}>{theme.pnl>=0?"+":""}{f$(theme.pnl)}</span>
+                    </div>
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(230px,1fr))",gap:6}}>
+                      {tp.map(pos=>{
+                        const pc=pos.pnlGBP>=0?"var(--green)":"var(--red)";
+                        const chgPct=((pos.current-pos.entry)/(Math.abs(pos.entry)||1)*100);
+                        const hasDraft=updDrafts[pos.id]!==undefined;
+                        const isLive=fetchedPrices[pos.id]!==undefined;
+                        return(
+                          <div key={pos.id} style={{background:"var(--s2)",border:`1px solid ${isLive?"rgba(74,144,217,.35)":hasDraft?"rgba(255,209,102,.35)":"var(--bd)"}`,borderRadius:3,padding:"9px 11px"}}>
+                            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:7}}>
+                              <div>
+                                <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:10,color:"#E0EFFF"}}>{pos.asset}</div>
+                                <div style={{fontSize:7,color:"var(--tx3)",marginTop:1}}>{pos.instrument} · {pos.direction}{pos.ticker&&<span style={{color:"var(--blue)",marginLeft:4}}>{pos.ticker}</span>}</div>
+                              </div>
+                              <div style={{textAlign:"right"}}>
+                                <div style={{fontWeight:700,color:pc,fontSize:10}}>{pos.pnlGBP>=0?"+":""}{f$(pos.pnlGBP)}</div>
+                                <div style={{fontSize:7,color:chgPct>=0?"var(--green)":"var(--red)",marginTop:1}}>{chgPct>=0?"+":""}{chgPct.toFixed(2)}%</div>
+                              </div>
+                            </div>
+                            <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                              <div style={{fontSize:8,color:"var(--tx3)",flex:1}}>
+                                <div>Entry: {fPx(pos.entry)}</div>
+                                <div>Current: <span style={{color:pc,fontWeight:600}}>{fPx(pos.current)}</span></div>
+                              </div>
+                              <div style={{display:"flex",flexDirection:"column",gap:3,alignItems:"flex-end"}}>
+                                <div style={{fontSize:7,color:isLive?"var(--blue)":"var(--tx3)",letterSpacing:1}}>{isLive?"LIVE":"NEW PRICE"}</div>
+                                <input className="pxinp" type="number" step={step(pos.entry)}
+                                  value={updDrafts[pos.id]??""} placeholder={fPx(pos.current)}
+                                  onChange={e=>setUpdDrafts(p=>({...p,[pos.id]:e.target.value}))}
+                                  style={{borderColor:isLive?"rgba(74,144,217,.5)":hasDraft?"rgba(255,209,102,.5)":"var(--bd)"}}/>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div style={{padding:"10px 13px",background:"var(--s2)",border:"1px solid var(--bd)",borderRadius:4,display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:4}}>
+                <span style={{fontSize:9,color:"var(--tx3)"}}>{Object.keys(updDrafts).length} prices staged · {Object.keys(fetchedPrices).length} from live feed</span>
+                <button className="btn green" onClick={()=>applyBulkUpdate()}>✓ APPLY UPDATE</button>
+              </div>
+            </div>
+          )}
+
+          {/* ─── BY THEME ─── */}
+          {view==="themes_tab"&&(
+            <div className="fade">
+              <div className="ctrl">
+                <button className="btn green" onClick={()=>setModal("add")}>+ ADD POSITION</button>
+                <button className="btn purple" onClick={()=>{setModalData(null);setModal("addTheme");}}>+ ADD THEME</button>
+              </div>
+              {themes.filter(t=>t.cnt>0).map(theme=>{
+                const tp=posWithPnL.filter(p=>p.theme===theme.name);
+                const tpnl=tp.reduce((s,p)=>s+p.pnlGBP,0);
+                return(
+                  <div key={theme.name} style={{marginBottom:14}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7}}>
+                      <div style={{display:"flex",alignItems:"center",gap:7}}>
+                        <div style={{width:3,height:17,background:theme.color,borderRadius:2}}/>
+                        <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:11,color:theme.color}}>{theme.name}</span>
+                        <span style={{fontSize:8,color:"var(--tx3)"}}>{tp.length} positions</span>
+                        {theme.description&&<span style={{fontSize:7,color:"var(--tx3)",maxWidth:200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>· {theme.description}</span>}
+                      </div>
+                      <div style={{display:"flex",alignItems:"center",gap:8}}>
+                        <span style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:14,color:tpnl>=0?"var(--green)":"var(--red)"}}>{tpnl>=0?"+":""}{f$(tpnl)}</span>
+                        <button className="ib" title="Edit theme" onClick={()=>{setModalData(theme);setModal("editTheme");}} style={{fontSize:10}}>✏</button>
+                      </div>
+                    </div>
+                    <div className="ptbl"><TblHdr/>{tp.map(p=><PosRow key={p.id} pos={p}/>)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ─── THEME MANAGEMENT ─── */}
+          {view==="theme_mgmt"&&(
+            <div className="fade">
+              <div className="ctrl">
+                <button className="btn green" onClick={()=>{setModalData(null);setModal("addTheme");}}>+ NEW THEME</button>
+                <div className="csep"/>
+                <span className="ctag">{themeReg.length} THEMES · {positions.filter(p=>!p.closed).length} ACTIVE POSITIONS</span>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:8}}>
+                {themeReg.map(theme=>{
+                  const posCount=positions.filter(p=>p.theme===theme.name&&!p.closed).length;
+                  const themePnL=posWithPnL.filter(p=>p.theme===theme.name).reduce((s,p)=>s+p.pnlGBP,0);
+                  return(
+                    <div key={theme.name} className="theme-card">
+                      <div className="theme-dot" style={{background:theme.color}} onClick={()=>{setModalData(theme);setModal("editTheme");}}/>
+                      <div style={{flex:1}}>
+                        <div style={{fontFamily:"'Syne',sans-serif",fontWeight:700,fontSize:11,color:theme.color,marginBottom:2}}>{theme.name}</div>
+                        {theme.description&&<div style={{fontSize:7,color:"var(--tx3)",lineHeight:1.5,marginBottom:4}}>{theme.description}</div>}
+                        <div style={{display:"flex",gap:12,fontSize:8}}>
+                          <span style={{color:"var(--tx3)"}}>{posCount} positions</span>
+                          <span style={{color:themePnL>=0?"var(--green)":"var(--red)",fontWeight:700}}>{themePnL>=0?"+":""}{f$(themePnL)}</span>
+                        </div>
+                      </div>
+                      <div style={{display:"flex",gap:4}}>
+                        <button className="ib" style={{fontSize:10}} title="Edit theme" onClick={()=>{setModalData(theme);setModal("editTheme");}}>✏</button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {/* Add new theme card */}
+                <div className="theme-card" style={{cursor:"pointer",borderStyle:"dashed",justifyContent:"center"}} onClick={()=>{setModalData(null);setModal("addTheme");}}>
+                  <span style={{fontSize:9,color:"var(--tx3)",letterSpacing:2}}>+ ADD NEW THEME</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ─── RISK & PERFORMANCE ─── */}
+          {view==="risk"&&(
+            <div className="fade">
+              {!riskMetrics ? (
+                <div style={{padding:40,textAlign:"center",color:"var(--tx3)",fontSize:9}}>
+                  Insufficient equity curve data. Use ⟳ Update or ⚡ Simulate to build history.
+                </div>
+              ) : (()=>{
+                const R = riskMetrics;
+                const fR = (v,dp=2) => v===null||v===undefined?"—":`${v>=0?"+":""}${(v*100).toFixed(dp)}%`;
+                const fN = (v,dp=2) => v===null||v===undefined?"—":`${v>=0?"":"-"}${Math.abs(v).toFixed(dp)}`;
+                const fRaw = (v,dp=1) => v===null||v===undefined?"—":v.toFixed(dp);
+                const ratingStars = (v, max, invert=false) => {
+                  const norm = Math.min(1, Math.max(0, invert ? 1-(v/max) : v/max));
+                  const filled = Math.round(norm*5);
+                  return "★".repeat(filled)+"☆".repeat(5-filled);
+                };
+                const ratingColor = (v, good, bad, invert=false) => {
+                  const score = invert ? bad-v : v-bad;
+                  const range = Math.abs(good-bad);
+                  const norm  = range>0 ? Math.min(1,Math.max(0,score/range)) : 0.5;
+                  if(norm>0.66) return "var(--green)";
+                  if(norm>0.33) return "var(--yellow)";
+                  return "var(--red)";
+                };
+                // Drawdown sparkline SVG
+                const ddSparkline = (series, w=140, h=40) => {
+                  if(series.length<2) return null;
+                  const mn=Math.min(...series), mx=0; // drawdown is always <=0
+                  const rng = Math.abs(mn)||1;
+                  const pts = series.map((v,i)=>{
+                    const x=(i/(series.length-1))*(w-2)+1;
+                    const y=h-2-((v-mn)/rng)*(h-4);
+                    return `${x},${y}`;
+                  });
+                  return <svg width={w} height={h} style={{display:"block"}}>
+                    <path d={`M ${pts[0]} L ${pts.join(" L ")} L ${(series.length-1)/(series.length-1)*(w-2)+1},${h} L 1,${h} Z`} fill="rgba(232,93,4,.12)"/>
+                    <path d={`M ${pts.join(" L ")}`} fill="none" stroke="#E85D04" strokeWidth="1.2"/>
+                  </svg>;
+                };
+                // Mini equity SVG
+                const miniEquitySVG = (w=160, h=40) => {
+                  const navs=[...equity.map(e=>e.nav), curNAV];
+                  if(navs.length<2) return null;
+                  const mn=Math.min(...navs)*.997, mx=Math.max(...navs)*1.003, rng=mx-mn||1;
+                  const pts=navs.map((v,i)=>{const x=1+(i/(navs.length-1))*(w-2);const y=h-2-((v-mn)/rng)*(h-4);return `${x},${y}`;});
+                  const col=curNAV>=NAV?"#2DC653":"#E85D04";
+                  return <svg width={w} height={h} style={{display:"block"}}>
+                    <path d={`M ${pts[0]} L ${pts.join(" L ")} L ${w-1},${h} L 1,${h} Z`} fill={`${col}18`}/>
+                    <path d={`M ${pts.join(" L ")}`} fill="none" stroke={col} strokeWidth="1.5"/>
+                  </svg>;
+                };
+
+                return <>
+                  {/* ─ SECTION: PERIOD PERFORMANCE ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title">
+                      <span>PERIOD PERFORMANCE</span>
+                      <span style={{fontSize:8,color:"var(--tx3)"}}>{R.dataPoints} daily observations · Since {fDate(START_DATE)}</span>
+                    </div>
+                    <div className="perf-period-grid">
+                      {[
+                        {label:"1 DAY",   ret:R.ret1d,  nav:R.nav1d,  hint:"vs yesterday"},
+                        {label:"1 WEEK",  ret:R.ret1w,  nav:R.nav1w,  hint:"7 calendar days"},
+                        {label:"1 MONTH", ret:R.ret1m,  nav:R.nav1m,  hint:"30 calendar days"},
+                        {label:"1 YEAR",  ret:R.ret1y,  nav:R.nav1y,  hint:"365 days"},
+                        {label:"YTD",     ret:R.retYTD, nav:R.navYTD, hint:`Since Jan 1 ${new Date().getFullYear()}`},
+                        {label:"INCEPTION",ret:R.retInc,nav:R.navStart,hint:`Since ${fDate(START_DATE)}`},
+                      ].map(p=>(
+                        <div key={p.label} className="perf-period-card" style={{borderColor:p.ret>=0?"rgba(45,198,83,.2)":p.ret<-0.02?"rgba(232,93,4,.2)":"var(--bd)"}}>
+                          <div className="pp-label">{p.label}</div>
+                          <div className="pp-val" style={{color:p.ret>=0?"var(--green)":p.ret<-0.01?"var(--red)":"var(--yellow)"}}>
+                            {fR(p.ret,2)}
+                          </div>
+                          <div className="pp-nav" style={{fontSize:9}}>{f$(curNAV)}</div>
+                          <div className="pp-nav">{p.hint}</div>
+                          <div className="pp-nav">Base: {f$(p.nav)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: EQUITY CURVE + DRAWDOWN ─ */}
+                  <div style={{display:"grid",gridTemplateColumns:"2fr 1fr",gap:7,marginBottom:14}}>
+                    <div className="rp-card">
+                      <div className="rp-label">EQUITY CURVE — NAV HISTORY</div>
+                      {miniEquitySVG(null, 52) ? (() => {
+                        const navs=[...equity.map(e=>e.nav),curNAV];
+                        const mn=Math.min(...navs)*.997,mx=Math.max(...navs)*1.003,rng=mx-mn||1;
+                        const W=700,H=90,P=8;
+                        const pts=navs.map((v,i)=>{const x=P+(i/(navs.length-1))*(W-P*2);const y=H-P-((v-mn)/rng)*(H-P*2);return `${x},${y}`;});
+                        const col=curNAV>=NAV?"#2DC653":"#E85D04";
+                        return <svg width="100%" height="90" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{display:"block",marginTop:6}}>
+                          <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={col} stopOpacity=".18"/><stop offset="100%" stopColor={col} stopOpacity="0"/></linearGradient></defs>
+                          <path d={`M ${pts[0]} L ${pts.join(" L ")} L ${pts[pts.length-1].split(",")[0]},${H} L ${pts[0].split(",")[0]},${H} Z`} fill="url(#rg)"/>
+                          <path d={`M ${pts.join(" L ")}`} fill="none" stroke={col} strokeWidth="2"/>
+                          <line x1={P} y1={H-P-((NAV-mn)/rng)*(H-P*2)} x2={W-P} y2={H-P-((NAV-mn)/rng)*(H-P*2)} stroke="rgba(96,122,144,.4)" strokeWidth="1" strokeDasharray="3,4"/>
+                        </svg>;
+                      })() : <div style={{height:90,display:"flex",alignItems:"center",justifyContent:"center",color:"var(--tx3)",fontSize:8}}>No curve data yet</div>}
+                      <div style={{display:"flex",justifyContent:"space-between",marginTop:6,fontSize:8,color:"var(--tx3)"}}>
+                        <span>Start: {f$(NAV)}</span>
+                        <span>Current: <strong style={{color:curNAV>=NAV?"var(--green)":"var(--red)"}}>{f$(curNAV)}</strong></span>
+                        <span>P&L: <strong style={{color:totalPnL>=0?"var(--green)":"var(--red)"}}>{totalPnL>=0?"+":""}{f$(totalPnL)}</strong></span>
+                      </div>
+                    </div>
+                    <div className="rp-card">
+                      <div className="rp-label">DRAWDOWN PROFILE</div>
+                      <div style={{marginTop:6}}>{ddSparkline(R.ddSeries,null,60)}</div>
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginTop:8}}>
+                        <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>MAX DRAWDOWN</div>
+                          <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:"var(--red)"}}>{fR(R.maxDD)}</div></div>
+                        <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>CURRENT DD</div>
+                          <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:R.currentDD<-0.02?"var(--red)":R.currentDD<-0.005?"var(--yellow)":"var(--green)"}}>{fR(R.currentDD)}</div></div>
+                        <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>CALMAR RATIO</div>
+                          <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:13,color:ratingColor(R.calmar,2,-1)}}>{fRaw(R.calmar)}</div></div>
+                        <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>ULCER INDEX</div>
+                          <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:13,color:ratingColor(R.ulcerIndex,0,10,true)}}>{fRaw(R.ulcerIndex,2)}%</div></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: MANAGER SKILL ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>MANAGER SKILL & RISK-ADJUSTED RETURNS</span></div>
+                    <div className="rp-grid" style={{gridTemplateColumns:"repeat(4,1fr)"}}>
+                      {/* Skill Score */}
+                      <div className="rp-card" style={{gridColumn:"1"}}>
+                        <div className="rp-card-accent" style={{background:`hsl(${R.skillScore*1.2},70%,50%)`}}/>
+                        <div className="rp-label">MANAGER SKILL SCORE</div>
+                        <div className="rp-val" style={{color:`hsl(${R.skillScore*1.2},70%,55%)`,fontSize:32}}>{Math.round(R.skillScore)}</div>
+                        <div className="rp-sub" style={{fontSize:7,letterSpacing:1}}>/ 100 composite</div>
+                        <div className="rp-rating" style={{marginTop:6}}>{ratingStars(R.skillScore,100).split("").map((s,i)=><span key={i} className="rp-star" style={{color:s==="★"?`hsl(${R.skillScore*1.2},70%,55%)`:"var(--tx3)"}}>{s}</span>)}</div>
+                        <div style={{marginTop:8,fontSize:7,color:"var(--tx3)",lineHeight:1.6}}>
+                          Sharpe contribution: {R.sharpe>0?`+${(Math.min(30,R.sharpe*15)).toFixed(0)}`:"0"}/30<br/>
+                          Win rate contribution: +{(Math.max(0,(R.winRate-0.5)*60)).toFixed(0)}/30<br/>
+                          Profit factor: +{(Math.min(20,(R.profitFactor-1)*10)).toFixed(0)}/20
+                        </div>
+                      </div>
+                      {/* Sharpe */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:ratingColor(R.sharpe,2,-1)}}/>
+                        <div className="rp-label">SHARPE RATIO</div>
+                        <div className="rp-val rp-val-sm" style={{color:ratingColor(R.sharpe,2,-1)}}>{fRaw(R.sharpe)}</div>
+                        <div className="rp-sub">(R − R_f) / σ_ann<br/>RF rate: 4.5%</div>
+                        <div style={{marginTop:6,fontSize:7,color:"var(--tx3)",lineHeight:1.7}}>
+                          &gt;2.0: Exceptional<br/>&gt;1.0: Good<br/>&gt;0.5: Acceptable<br/>&lt;0: Under-performs RF
+                        </div>
+                        <div className="rp-bar-track" style={{marginTop:7}}>
+                          <div className="rp-bar-fill" style={{width:`${Math.min(100,Math.max(0,(R.sharpe+1)/3*100))}%`,background:ratingColor(R.sharpe,2,-1)}}/>
+                        </div>
+                      </div>
+                      {/* Sortino */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:ratingColor(R.sortino,2,-1)}}/>
+                        <div className="rp-label">SORTINO RATIO</div>
+                        <div className="rp-val rp-val-sm" style={{color:ratingColor(R.sortino,2,-1)}}>{fRaw(R.sortino)}</div>
+                        <div className="rp-sub">(R − R_f) / σ_down<br/>Penalises only downside vol</div>
+                        <div style={{marginTop:6,fontSize:7,color:"var(--tx3)",lineHeight:1.7}}>
+                          {R.sortino>R.sharpe?"✓ Sortino > Sharpe — downside is well-managed":"△ Sortino ≤ Sharpe — downside dominates"}
+                        </div>
+                        <div className="rp-bar-track" style={{marginTop:7}}>
+                          <div className="rp-bar-fill" style={{width:`${Math.min(100,Math.max(0,(R.sortino+1)/3*100))}%`,background:ratingColor(R.sortino,2,-1)}}/>
+                        </div>
+                      </div>
+                      {/* Ann Return & Vol */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--blue)"}}/>
+                        <div className="rp-label">ANNUALISED RETURN / VOL</div>
+                        <div style={{display:"flex",gap:10,alignItems:"flex-end",marginBottom:4}}>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1,marginBottom:2}}>RETURN</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:18,color:R.annRet>=0?"var(--green)":"var(--red)"}}>{fR(R.annRet)}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1,marginBottom:2}}>VOLATILITY</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:18,color:"var(--yellow)"}}>{fR(R.annVol)}</div></div>
+                        </div>
+                        <div className="rp-sub">Annualised (252 trading days)<br/>Daily vol: {fR(R.dailyVol,3)}</div>
+                        <div style={{marginTop:6,fontSize:7,color:"var(--tx3)"}}>Pain Ratio: <strong style={{color:"var(--tx2)"}}>{fRaw(R.painRatio,1)}</strong></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: VaR & RISK MEASURES ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>VALUE AT RISK · CVaR · PROFIT AT RISK</span><span style={{fontSize:7,color:"var(--tx3)"}}>Based on {R.dataPoints} observations · Historical simulation + Parametric</span></div>
+                    <div className="rp-grid" style={{gridTemplateColumns:"repeat(4,1fr)"}}>
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--red)"}}/>
+                        <div className="rp-label">VaR 95% (HISTORICAL)</div>
+                        <div className="rp-val rp-val-sm" style={{color:"var(--red)"}}>{f$(Math.abs(R.var95GBP))}</div>
+                        <div className="rp-sub">Daily loss not exceeded 95% of days<br/>{fR(R.var95Daily)} of NAV</div>
+                      </div>
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"#c2410c"}}/>
+                        <div className="rp-label">VaR 99% (HISTORICAL)</div>
+                        <div className="rp-val rp-val-sm" style={{color:"#c2410c"}}>{f$(Math.abs(R.var99GBP))}</div>
+                        <div className="rp-sub">Daily loss not exceeded 99% of days<br/>{fR(R.var99Daily)} of NAV</div>
+                      </div>
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--purple)"}}/>
+                        <div className="rp-label">CVaR / EXPECTED SHORTFALL 95%</div>
+                        <div className="rp-val rp-val-sm" style={{color:"var(--purple)"}}>{f$(Math.abs(R.cVaR95GBP))}</div>
+                        <div className="rp-sub">Avg loss when VaR 95% is breached<br/>Tail risk beyond VaR</div>
+                      </div>
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--green)"}}/>
+                        <div className="rp-label">PROFIT AT RISK 95% (PaR)</div>
+                        <div className="rp-val rp-val-sm" style={{color:"var(--green)"}}>{f$(Math.abs(R.par95GBP))}</div>
+                        <div className="rp-sub">Best-day gain (95th pctile upside)<br/>Asymmetry vs VaR95: {fRaw(Math.abs(R.par95GBP)/Math.max(1,Math.abs(R.var95GBP)),2)}×</div>
+                      </div>
+                    </div>
+                    {/* Parametric VaR row */}
+                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginTop:7}}>
+                      <div className="rp-card" style={{padding:"10px 14px"}}>
+                        <div className="rp-label">PARAMETRIC VaR (NORMAL DISTRIBUTION)</div>
+                        <div style={{display:"flex",gap:16,marginTop:6}}>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>95% CONFIDENCE</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:"var(--red)"}}>{f$(Math.abs(R.pVaR95GBP))}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>99% CONFIDENCE</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:"#c2410c"}}>{f$(Math.abs(R.pVaR99GBP))}</div></div>
+                        </div>
+                        <div style={{fontSize:7,color:"var(--tx3)",marginTop:6}}>Assumes normally distributed returns (z=1.645, z=2.326). May underestimate tail risk in fat-tailed distributions.</div>
+                      </div>
+                      <div className="rp-card" style={{padding:"10px 14px"}}>
+                        <div className="rp-label">RETURN DISTRIBUTION SHAPE</div>
+                        <div style={{display:"flex",gap:16,marginTop:6}}>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>SKEWNESS</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:R.skewness>0?"var(--green)":R.skewness<-0.5?"var(--red)":"var(--yellow)"}}>{fRaw(R.skewness)}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)",marginTop:2}}>{R.skewness>0.2?"Positive skew ✓":R.skewness<-0.2?"Negative skew ✗":"Near-symmetric"}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>EX. KURTOSIS</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:Math.abs(R.kurtosis)>2?"var(--red)":"var(--tx2)"}}>{fRaw(R.kurtosis)}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)",marginTop:2}}>{Math.abs(R.kurtosis)>2?"Fat tails — VaR may underestimate":"Near-normal tails"}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>TAIL RATIO</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:R.tailRatio>1?"var(--green)":"var(--red)"}}>{fRaw(R.tailRatio)}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)",marginTop:2}}>{R.tailRatio>1?"Gains > Losses in tails ✓":"Losses > Gains in tails ✗"}</div></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: TRADING STATISTICS ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>TRADING STATISTICS</span></div>
+                    <div className="rp-grid" style={{gridTemplateColumns:"repeat(6,1fr)"}}>
+                      {[
+                        {l:"WIN RATE", v:`${(R.winRate*100).toFixed(1)}%`, sub:`${Math.round(R.winRate*R.dataPoints)}W / ${Math.round((1-R.winRate)*R.dataPoints)}L`, c:ratingColor(R.winRate,0.65,0.35)},
+                        {l:"PROFIT FACTOR", v:fRaw(R.profitFactor), sub:"Gross wins / losses", c:ratingColor(R.profitFactor,2,0.5)},
+                        {l:"AVG WIN DAY", v:fR(R.avgWin), sub:"Mean positive return", c:"var(--green)"},
+                        {l:"AVG LOSS DAY", v:fR(R.avgLoss), sub:"Mean negative return", c:"var(--red)"},
+                        {l:"BEST DAY", v:fR(R.bestDay), sub:"Single best session", c:"var(--green)"},
+                        {l:"WORST DAY", v:fR(R.worstDay), sub:"Single worst session", c:"var(--red)"},
+                        {l:"MAX CONSEC WINS", v:R.maxConsecWins, sub:"days", c:"var(--green)"},
+                        {l:"MAX CONSEC LOSS", v:R.maxConsecLoss, sub:"days", c:"var(--red)"},
+                        {l:"PAIN RATIO", v:fRaw(R.painRatio,1), sub:"AnnRet / Ulcer Index", c:ratingColor(R.painRatio,5,0)},
+                        {l:"ULCER INDEX", v:`${fRaw(R.ulcerIndex,2)}%`, sub:"RMS of drawdowns", c:ratingColor(R.ulcerIndex,0,8,true)},
+                        {l:"ANN RETURN", v:fR(R.annRet), sub:"Annualised", c:R.annRet>=0?"var(--green)":"var(--red)"},
+                        {l:"ANN VOLATILITY", v:fR(R.annVol), sub:"Annualised std dev", c:"var(--yellow)"},
+                      ].map(m=>(
+                        <div key={m.l} className="rp-card" style={{padding:"9px 11px"}}>
+                          <div className="rp-label">{m.l}</div>
+                          <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:14,color:m.c,marginBottom:2}}>{m.v}</div>
+                          <div style={{fontSize:7,color:"var(--tx3)"}}>{m.sub}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: CONCENTRATION & EXPOSURE ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>PORTFOLIO CONSTRUCTION & CONCENTRATION</span></div>
+                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:7,marginBottom:7}}>
+                      {/* HHI / Diversification */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:ratingColor(R.hhi,0,0.25,true)}}/>
+                        <div className="rp-label">CONCENTRATION (HHI)</div>
+                        <div style={{display:"flex",gap:12,alignItems:"flex-end",marginBottom:6}}>
+                          <div><div className="rp-val rp-val-sm" style={{color:ratingColor(R.hhi,0,0.25,true)}}>{fRaw(R.hhi,3)}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)"}}>Herfindahl-Hirschman</div></div>
+                          <div><div className="rp-val rp-val-sm" style={{color:"var(--blue)"}}>{fRaw(R.effectiveN,1)}</div>
+                            <div style={{fontSize:7,color:"var(--tx3)"}}>Effective positions</div></div>
+                        </div>
+                        <div className="rp-bar-track">
+                          <div className="rp-bar-fill" style={{width:`${R.hhi*100}%`,background:R.hhi>0.2?"var(--red)":R.hhi>0.1?"var(--yellow)":"var(--green)"}}/>
+                        </div>
+                        <div style={{fontSize:7,color:"var(--tx3)",marginTop:5}}>
+                          {R.hhi>0.25?"High concentration — consider diversifying":R.hhi>0.1?"Moderate concentration":"Well-diversified portfolio"}
+                        </div>
+                      </div>
+                      {/* Long / Short / Gross / Net */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--blue)"}}/>
+                        <div className="rp-label">GROSS / NET EXPOSURE</div>
+                        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:6}}>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>LONG</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:12,color:"var(--green)"}}>{f$(R.longNot)}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>SHORT</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:12,color:"var(--red)"}}>{f$(R.shortNot)}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>GROSS</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:12,color:"var(--yellow)"}}>{f$(R.grossExp)}</div></div>
+                          <div><div style={{fontSize:7,color:"var(--tx3)",letterSpacing:1}}>NET</div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:12,color:R.netExp>=0?"var(--green)":"var(--red)"}}>{f$(R.netExp)}</div></div>
+                        </div>
+                        <div style={{marginTop:6,fontSize:7,color:"var(--tx3)"}}>Leverage: <strong style={{color:"var(--tx2)"}}>{fRaw(R.leverageRatio,2)}×</strong> (gross / NAV)</div>
+                      </div>
+                      {/* Conviction attribution */}
+                      <div className="rp-card">
+                        <div className="rp-card-accent" style={{background:"var(--purple)"}}/>
+                        <div className="rp-label">CONVICTION ATTRIBUTION</div>
+                        {CONVICTIONS.map(cv=>{
+                          const a=R.convAttrib[cv];
+                          if(!a||a.count===0) return null;
+                          return <div key={cv} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:5,fontSize:8}}>
+                            <div style={{display:"flex",gap:5,alignItems:"center"}}>
+                              <span style={{fontSize:7,color:"var(--tx3)",width:38}}>{cv}</span>
+                              <span style={{color:"var(--tx3)"}}>{a.count}×</span>
+                            </div>
+                            <div style={{textAlign:"right"}}>
+                              <div style={{fontWeight:700,color:a.pnl>=0?"var(--green)":"var(--red)"}}>{a.pnl>=0?"+":""}{f$(a.pnl)}</div>
+                              <div style={{fontSize:7,color:"var(--tx3)"}}>{f$(a.notional)} notional</div>
+                            </div>
+                          </div>;
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Theme concentration bar chart */}
+                    <div className="rp-card" style={{marginBottom:0}}>
+                      <div className="rp-label" style={{marginBottom:10}}>THEME WEIGHT DISTRIBUTION</div>
+                      <div style={{display:"flex",flexDirection:"column",gap:7}}>
+                        {R.themeConcentration.map(t=>{
+                          const thColor = themeMap[t.name]?.color || "#607A90";
+                          const pnl = posWithPnL.filter(p=>p.theme===t.name).reduce((s,p)=>s+p.pnlGBP,0);
+                          return <div key={t.name} style={{display:"flex",alignItems:"center",gap:10}}>
+                            <div style={{width:90,fontSize:8,color:thColor,fontWeight:700,flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.name}</div>
+                            <div style={{flex:1,height:16,background:"var(--s2)",borderRadius:2,overflow:"hidden",position:"relative"}}>
+                              <div style={{width:`${t.weight*100}%`,height:"100%",background:`${thColor}40`,borderRight:`2px solid ${thColor}`,borderRadius:2,transition:"width .4s"}}/>
+                              <div style={{position:"absolute",left:6,top:0,height:"100%",display:"flex",alignItems:"center",fontSize:7,color:"var(--tx)"}}>{(t.weight*100).toFixed(1)}% · {f$(t.notional)}</div>
+                            </div>
+                            <div style={{width:70,textAlign:"right",fontSize:8,fontWeight:700,color:pnl>=0?"var(--green)":"var(--red)",flexShrink:0}}>{pnl>=0?"+":""}{f$(pnl)}</div>
+                          </div>;
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: POSITION RISK LADDER ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>POSITION RISK LADDER</span><span style={{fontSize:7,color:"var(--tx3)"}}>Top 15 by notional · Stop risk = entry-to-stop move × notional</span></div>
+                    <div className="rp-table">
+                      <div className="rp-th" style={{gridTemplateColumns:"1.8fr 80px 70px 80px 80px 80px 80px 80px"}}>
+                        <span>POSITION / THEME</span><span style={{textAlign:"right"}}>NOTIONAL</span><span style={{textAlign:"right"}}>WEIGHT</span>
+                        <span style={{textAlign:"right"}}>P&L</span><span style={{textAlign:"right"}}>STOP RISK</span>
+                        <span style={{textAlign:"right"}}>RISK CONTRIB</span><span style={{textAlign:"center"}}>CONVICTION</span><span style={{textAlign:"center"}}>BAND</span>
+                      </div>
+                      {R.posRiskContrib.map(p=>{
+                        const barW = Math.min(100,p.riskContrib*2);
+                        const cv = posWithPnL.find(x=>x.id===p.id);
+                        return <div key={p.id} className="rp-tr" style={{gridTemplateColumns:"1.8fr 80px 70px 80px 80px 80px 80px 80px"}}>
+                          <div>
+                            <div style={{fontFamily:"Syne,sans-serif",fontWeight:700,fontSize:9,color:"#E0EFFF"}}>{p.asset}</div>
+                            <div style={{fontSize:7,color:p.themeColor||"var(--tx3)",marginTop:1}}>{p.theme}</div>
+                          </div>
+                          <div style={{textAlign:"right",fontSize:9}}>{f$(p.notional)}</div>
+                          <div style={{textAlign:"right"}}>
+                            <div style={{fontSize:9}}>{(p.weight*100).toFixed(1)}%</div>
+                            <div className="rp-bar-track"><div className="rp-bar-fill" style={{width:`${barW}%`,background:p.themeColor||"var(--blue)"}}/></div>
+                          </div>
+                          <div style={{textAlign:"right",fontSize:9,fontWeight:700,color:p.pnlGBP>=0?"var(--green)":"var(--red)"}}>{p.pnlGBP>=0?"+":""}{f$(p.pnlGBP)}</div>
+                          <div style={{textAlign:"right",fontSize:9,color:p.stopRisk?"var(--red)":"var(--tx3)"}}>{p.stopRisk?f$(p.stopRisk):"No stop"}</div>
+                          <div style={{textAlign:"right",fontSize:9}}>{fRaw(p.riskContrib,1)}%</div>
+                          <div style={{textAlign:"center"}}>
+                            <span className="rp-badge" style={{
+                              background:cv?.conviction==="HIGH"?"rgba(45,198,83,.1)":cv?.conviction==="MEDIUM"?"rgba(74,144,217,.1)":cv?.conviction==="LOW"?"rgba(255,209,102,.1)":"rgba(167,139,250,.1)",
+                              color:cv?.conviction==="HIGH"?"var(--green)":cv?.conviction==="MEDIUM"?"var(--blue)":cv?.conviction==="LOW"?"var(--yellow)":"var(--purple)",
+                              border:`1px solid ${cv?.conviction==="HIGH"?"rgba(45,198,83,.3)":cv?.conviction==="MEDIUM"?"rgba(74,144,217,.3)":cv?.conviction==="LOW"?"rgba(255,209,102,.3)":"rgba(167,139,250,.3)"}`
+                            }}>{cv?.conviction||"—"}</span>
+                          </div>
+                          <div style={{textAlign:"center"}}>
+                            <div style={{height:16,width:"100%",background:"var(--s2)",borderRadius:2,overflow:"hidden"}}>
+                              <div style={{height:"100%",width:`${barW}%`,background:`${p.themeColor||"var(--blue)"}60`,transition:"width .4s"}}/>
+                            </div>
+                          </div>
+                        </div>;
+                      })}
+                    </div>
+                  </div>
+
+                  {/* ─ SECTION: CORRELATION PROXY ─ */}
+                  <div className="rp-section">
+                    <div className="rp-section-title"><span>THEME CORRELATION PROXY</span><span style={{fontSize:7,color:"var(--tx3)"}}>Based on P&L direction alignment · −1=perfect hedge, +1=perfect correlation</span></div>
+                    <div style={{overflowX:"auto"}}>
+                      {(()=>{
+                        const thNames = R.themeConcentration.map(t=>t.name).slice(0,8);
+                        // Compute sign-based correlation proxy between themes using position P&L pct
+                        const themeRetVecs = {};
+                        thNames.forEach(tn=>{
+                          const pos = posWithPnL.filter(p=>p.theme===tn&&!p.closed);
+                          themeRetVecs[tn] = pos.map(p=>p.pnlPct * PNL_SIGN(p.direction));
+                        });
+                        const corrProxy = (a,b) => {
+                          const va=themeRetVecs[a], vb=themeRetVecs[b];
+                          if(!va?.length||!vb?.length) return 0;
+                          const ma=va.reduce((s,v)=>s+v,0)/va.length;
+                          const mb=vb.reduce((s,v)=>s+v,0)/vb.length;
+                          // Cross-asset avg directional similarity
+                          const minLen=Math.min(va.length,vb.length);
+                          let dot=0,normA=0,normB=0;
+                          for(let i=0;i<minLen;i++){
+                            dot+=(va[i]-ma)*(vb[i]-mb);
+                            normA+=(va[i]-ma)**2;
+                            normB+=(vb[i]-mb)**2;
+                          }
+                          const denom=Math.sqrt(normA*normB);
+                          return denom>0 ? Math.max(-1,Math.min(1,dot/denom)) : 0;
+                        };
+                        const corrColor = v => {
+                          if(v>0.7)  return ["rgba(232,93,4,.7)","#E85D04"];
+                          if(v>0.3)  return ["rgba(255,209,102,.5)","#FFD166"];
+                          if(v>-0.3) return ["rgba(96,122,144,.3)","#607A90"];
+                          if(v>-0.7) return ["rgba(74,144,217,.5)","#4A90D9"];
+                          return ["rgba(45,198,83,.7)","#2DC653"];
+                        };
+                        return <div className="corr-grid">
+                          {/* Header row */}
+                          <div className="corr-row" style={{marginBottom:2}}>
+                            <div style={{width:80,flexShrink:0}}/>
+                            {thNames.map(tn=><div key={tn} style={{width:32,flexShrink:0,fontSize:6,color:"var(--tx3)",textAlign:"center",transform:"rotate(-45deg)",transformOrigin:"center",height:28,display:"flex",alignItems:"flex-end",justifyContent:"center",overflow:"hidden"}}>{tn.split(" ")[0]}</div>)}
+                          </div>
+                          {thNames.map(row=>(
+                            <div key={row} className="corr-row">
+                              <div className="corr-label">{row}</div>
+                              {thNames.map(col=>{
+                                const v = row===col ? 1.0 : corrProxy(row,col);
+                                const [bg,fg]=corrColor(v);
+                                return <div key={col} className="corr-cell" style={{background:bg,color:row===col?"var(--tx3)":fg}}>
+                                  {row===col?"■":v.toFixed(1)}
+                                </div>;
+                              })}
+                            </div>
+                          ))}
+                          <div style={{marginTop:8,fontSize:7,color:"var(--tx3)",lineHeight:1.8}}>
+                            <span style={{color:"#E85D04"}}>■ HIGH CORR (&gt;0.7)</span>&nbsp;&nbsp;
+                            <span style={{color:"#FFD166"}}>■ MOD CORR (&gt;0.3)</span>&nbsp;&nbsp;
+                            <span style={{color:"#607A90"}}>■ LOW CORR</span>&nbsp;&nbsp;
+                            <span style={{color:"#4A90D9"}}>■ MOD HEDGE (&lt;-0.3)</span>&nbsp;&nbsp;
+                            <span style={{color:"#2DC653"}}>■ STRONG HEDGE (&lt;-0.7)</span>
+                          </div>
+                        </div>;
+                      })()}
+                    </div>
+                  </div>
+                </>;
+              })()}
+            </div>
+          )}
+
+                    {/* ─── JOURNAL ─── */}
+          {view==="journal"&&(
+            <div className="fade">
+              <div className="ctrl">
+                <button className="btn green" onClick={()=>setModal("add")}>+ ADD POSITION</button>
+                <button className="btn blue" onClick={()=>setModal("sim")}>⚡ SIMULATE</button>
+                <button className="btn" onClick={snapshot}>📸 SNAPSHOT</button>
+                <div className="csep"/>
+                <span className="ctag">{journal.length} entries</span>
+              </div>
+              <div className="jnl">
+                <div className="jnl-hdr"><span>TRADING JOURNAL</span><span>{journal.length} entries · Persistent</span></div>
+                {journal.length===0&&<div style={{padding:24,textAlign:"center",color:"var(--tx3)",fontSize:9}}>No entries yet.</div>}
+                {journal.map((e,i)=>(
+                  <div key={i} className="je">
+                    <span className="jd">{fDate(e.date)}</span>
+                    <span className="jm">{e.msg}</span>
+                    {e.pnl!==0&&<span className="jp" style={{color:e.pnl>=0?"var(--green)":"var(--red)"}}>{e.pnl>=0?"+":""}{f$(e.pnl)}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* MODALS */}
+        {modal==="add"       && <AddModal/>}
+        {modal==="edit"      && modalData && <EditModal pos={modalData}/>}
+        {modal==="close"     && modalData && <CloseModal pos={modalData}/>}
+        {modal==="topup"     && modalData && <TopUpModal pos={modalData}/>}
+        {modal==="sim"       && <SimModal/>}
+        {modal==="addTheme"  && <ThemeModal editData={null}/>}
+        {modal==="editTheme" && modalData && <ThemeModal editData={modalData}/>}
+
+        <div className={`toast ${toast?"show":""}`}>{toast}</div>
+
+        <div className="ftr">
+          <span>PAPER PORTFOLIO · EDUCATIONAL USE ONLY · NOT FINANCIAL ADVICE</span>
+          <span>£50,000 GBP · Day {daysEl} · {themeReg.length} themes</span>
+          <span>{positions.length} positions · Persistent storage</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+
+// ── MOUNT ─────────────────────────────────────────────────────────────────────
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(PaperPortfolio));
+document.getElementById('splash').style.opacity = '0';
+setTimeout(() => { const s = document.getElementById('splash'); if(s) s.remove(); }, 500);
+  </script>
+
+
+</body>
+</html>
